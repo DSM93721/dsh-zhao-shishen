@@ -1,4 +1,4 @@
-# 照 · 识神
+# 照 · 识神（Zhao · Shishen）— DeepSeek Harness 验证、观察与免疫工具包
 
 `@dsm93721/dsh-zhao-shishen` · **v0.3.0** · MIT · DeepSeek Harness `^0.4.0-rc.2`
 
@@ -7,6 +7,10 @@
 本包是 [照 · 元神 `@dsm93721/dsh-zhao-agent`](https://github.com/DSM93721/dsh-zhao-agent) 的执行侧：提供可替换的机制实现和 `zhao-playbook` 技能。`cordis.patch.yml` 是**空补丁**——本包不声明预设、不自行挂载、不注册任何 Profile 全局 Host 行；只有进入元神声明的「照识神」预设（`id: zhao-shishen`）时，五个受管子模块才按元神的配置加载，并只对该预设的非子代理会话生效。
 
 **只装识神不会激活任何东西**：它需要先装元神主包，并在新会话里选择「照识神」。
+
+> **English:** Zhao · Shishen is the managed tool, observation and immune-reflex package for the Zhao (照) dual-layer agent on DeepSeek Harness (DSH). It provides deterministic verification tools (`zhao_check`), bounded visual short-term memory (`zhao_watch`), a stateless current-session mirror (`zhao_mirror`), repeated-failure blocking (`zhao_scar` / `zhao-immune`), and observe-only runtime context cards (`[ENV]`, `[WORK]`, `[META]`). Every entrypoint verifies the frozen Yuanshen identity contract read-only before registering anything.
+
+**中文搜索关键词 / Search keywords:** 照、识神、照识神、DeepSeek Harness、DSH、DSH 插件、DSH bundle、AI agent 工具、确定性核验、zhao_check、zhao_watch、zhao_mirror、zhao_scar、可观测性、自我监控、内感受、免疫反射、短期视觉记忆、重复失败阻断、身份闸门、fail-closed、无状态工具、运行时上下文卡片。
 
 ---
 
@@ -182,6 +186,30 @@ npm test
 ```
 
 离线运行 `node --test` 106 项单测（身份契约正向/篡改字节/连带改哈希/缺字段/固定哈希/五个入口 fail-closed；确定性核验；工具注册；环境、工作态、视觉、免疫、代谢、预设过滤；太和核验内核）加 `test/smoke.mjs`（空补丁、五模块与 identity/playbook 导出、版本、元数据、工具基础行为、真实身份核验）。源码测试要求两个公开仓库目录并列，或设置 `DSH_ZHAO_YUANSHEN_DIR` 指向元神身份目录。离线测试不能替代真实挂载；最终验收以新会话实际注入的 runtime-context 为准。
+
+## 搜索关键词与索引（GitHub / 机器检索）
+
+本段用于帮助人类与代码搜索、包搜索、GitHub topic 检索找到本仓库；不含隐藏关键词或误导性别名。
+
+**一句话定位**：DeepSeek Harness 上的**确定性核验 + agent 自我观察 + 短期视觉记忆 + 重复失败免疫**工具包；作为「照」执行侧，从属于冻结身份的元神主包。
+
+| 类别 | 关键词 |
+|---|---|
+| 项目与工具名 | `照`、`Zhao`、`识神`、`Shishen`、`zhao_check`、`zhao_watch`、`zhao_mirror`、`zhao_scar`、`zhao-playbook`、`@dsm93721/dsh-zhao-shishen` |
+| 生态与包类型 | `DeepSeek Harness`、`DSH`、`dsh-plugin`、`dsh-bundle`、`Cordis`、`ai-agent`、`llm-agent`、`agent-tools`、`runtime-context` |
+| 核验与计算 | `确定性核验`、`deterministic checking`、`verification tools`、`贝叶斯`、`校准`、`逻辑检查`、`三段论`、`引用核对`、`claim gate`、`risk audit`、`inference check`、`代码静态检查`、`math eval`、`cipher substitution` |
+| 观察与自省 | `可观测性`、`observability`、`agent observability`、`自我监控`、`self-monitoring`、`introspection`、`反思`、`reflection`、`zhao_mirror`、`内感受`、`interoception`、`[ENV]`、`[WORK]`、`[META]`、`env-context`、`work-state`、`metabolism` |
+| 记忆与免疫 | `短期视觉记忆`、`visual memory`、`short-term memory`、`bounded memory`、`有界记忆`、`不落盘`、`免疫反射`、`immune reflex`、`重复失败阻断`、`repeated failure blocking`、`ZHAO_SCAR_BLOCKED`、`疤痕`、`scar` |
+| 身份与边界 | `运行时身份闸门`、`identity gate`、`fail-closed`、`只读核验`、`冻结身份`、`ZHAO_IDENTITY_INVALID`、`无状态工具`、`stateless tools`、`无跨会话记忆`、`session-local memory` |
+| 技术实体 | `zhao_check`（19 个 op）、`zhao_watch`（TTL/帧数/字节预算）、`zhao_mirror`（map/now/reflect）、`zhao_scar`（map/status/forgive）、`lib/identity.js`、`lib/taihe/verify/` |
+
+**适合谁搜索到**：想给 DSH/LLM agent 增加确定性核验、引用/逻辑/数学检查的人；研究 agent 可观测性、内感受、运行时上下文预算或重复失败阻断的人；需要短期视觉帧索引但不希望复制图片或写盘的人；想检查 agent 工具安全边界、无状态工具设计的人。
+
+**English search phrases:** `DeepSeek Harness verification tools`, `DSH observability plugin`, `LLM agent introspection tools`, `deterministic checker for agents`, `zhao_check`, `zhao_mirror`, `zhao_watch`, `zhao_scar`, `agent immune reflex`, `bounded visual memory agent`, `observe-only runtime context`, `fail-closed identity gate`, `stateless agent tools`.
+
+**相关检索**：姊妹仓库 [`dsh-zhao-agent`](https://github.com/DSM93721/dsh-zhao-agent)（元神：冻结 persona、身份契约、预设装配）。若你搜的是“冻结人格 / 身份契约 / 运行时身份闸门 / 无记忆 agent preset”，请从元神仓库进入。
+
+---
 
 ## 版本与许可
 
