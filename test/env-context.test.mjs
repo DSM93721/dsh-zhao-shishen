@@ -354,6 +354,65 @@ test('optional signals respect budgets and keep high-utility lines first', () =>
   budgeted.dispose();
 });
 
+test('ENV discloses known signals omitted by budget without displacing selected ones', () => {
+  // When everything non-empty fits, the note keeps its original wording and
+  // does not invent an eviction.
+  const full = makeHarness({ services: stateServices() });
+  const fullText = full.contexts[0].text({ session: full.session });
+  for (const key of ['plan=', 'jobs=', 'goal=', 'team=', 'sub=']) assert.match(fullText, new RegExp(`^${key}`, 'm'));
+  assert.doesNotMatch(fullText, /evicted=/);
+  full.dispose();
+
+  // optionalBudget is charged only for emitted signal lines. A bounded list of
+  // skipped sensor keys is appended without eating that budget.
+  const budgeted = makeHarness({ services: stateServices(), config: { optionalBudget: 20 } });
+  const budgetedText = budgeted.contexts[0].text({ session: budgeted.session });
+  assert.ok(budgetedText.length <= 480);
+  assert.match(budgetedText, /^plan=active\+pending$/m);
+  assert.doesNotMatch(budgetedText, /^(?:jobs|goal|team|sub)=/m);
+  assert.match(budgetedText, /omitted=unknown evicted=jobs,goal,team,sub$/);
+  budgeted.dispose();
+
+  const zero = makeHarness({ services: stateServices(), config: { optionalBudget: 0 } });
+  const zeroText = zero.contexts[0].text({ session: zero.session });
+  assert.doesNotMatch(zeroText, /^(?:plan|jobs|goal|team|sub)=/m);
+  assert.match(zeroText, /omitted=unknown evicted=plan,jobs,goal,team,sub$/);
+  assert.ok(zeroText.length <= 480);
+  zero.dispose();
+
+  // Tight maxChars: keep the high-value selected signals, then trade the
+  // generic unknown marker for the most names/count that fit. Never truncate
+  // mid-name or evict plan/sub to make room for metadata.
+  const tight = makeHarness({ services: stateServices(), config: { maxChars: 230 } });
+  const tightText = tight.contexts[0].text({ session: tight.session });
+  assert.ok(tightText.length <= 230);
+  assert.match(tightText, /^plan=active\+pending$/m);
+  assert.match(tightText, /^sub=1\/4$/m);
+  assert.match(tightText, /not billing; evicted=jobs,goal\+1$/);
+  assert.doesNotMatch(tightText, /omitted=unknown/);
+  tight.dispose();
+
+  // The most constrained combination shows all four evicted names after plan.
+  const both = makeHarness({ services: stateServices(), config: { maxChars: 230, optionalBudget: 20 } });
+  const bothText = both.contexts[0].text({ session: both.session });
+  assert.ok(bothText.length <= 230);
+  assert.match(bothText, /^plan=active\+pending$/m);
+  assert.match(bothText, /not billing; evicted=jobs,goal,team,sub$/);
+  both.dispose();
+
+  // Disabled or empty sensors are not reported as evicted.
+  const subset = makeHarness({ services: stateServices(), config: { sensors: ['plan'], optionalBudget: 0 } });
+  const subsetText = subset.contexts[0].text({ session: subset.session });
+  assert.match(subsetText, /omitted=unknown evicted=plan$/);
+  assert.doesNotMatch(subsetText, /jobs|goal|team|sub=|feedback/);
+  subset.dispose();
+  const quiet = makeHarness({ services: stateServices(), config: { sensors: ['feedback'], optionalBudget: 0 } });
+  const quietText = quiet.contexts[0].text({ session: quiet.session });
+  assert.match(quietText, /omitted=unknown$/);
+  assert.doesNotMatch(quietText, /evicted=/);
+  quiet.dispose();
+});
+
 test('session events produce compact feedback and workspace digests', () => {
   const services = {
     workspaceChanges: {

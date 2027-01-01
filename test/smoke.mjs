@@ -17,7 +17,7 @@ const manifest = JSON.parse(read('package.json'));
 const patch = read('cordis.patch.yml');
 
 assert.equal(manifest.name, '@dsm93721/dsh-zhao-shishen');
-assert.equal(manifest.version, '0.4.0');
+assert.equal(manifest.version, '0.9.0');
 assert.equal(manifest.dsh?.bundle?.patch, './cordis.patch.yml');
 assert.equal(manifest.dependencies, undefined);
 for (const entry of ['cordis.patch.yml', 'lib', 'skills', 'locale/*.json', 'docs', 'icon.svg', 'CHANGELOG.md']) assert.ok(manifest.files.includes(entry), `files must include ${entry}`);
@@ -71,7 +71,9 @@ for (const [locale, expectedTitle] of [['en', 'Zhao · Shishen'], ['zh', '照 ·
   assert.equal(meta.title, expectedTitle);
   assert.equal(typeof meta.description, 'string');
   assert.ok(meta.description.length > 100);
+  assert.ok(meta.description.length <= 900, `${locale} description must stay a short plain-language introduction`);
   assert.match(meta.description, /zhao_check/);
+  assert.match(meta.description, /0\.9\.0/);
   assert.doesNotMatch(meta.description, /zhao-shishen/);
   assert.match(meta.description, /元神/);
   assert.doesNotMatch(meta.description, /未央|weiyang/i);
@@ -79,6 +81,36 @@ for (const [locale, expectedTitle] of [['en', 'Zhao · Shishen'], ['zh', '照 ·
   const previewDoc = read(meta.detail).trim();
   assert.equal(previewDoc.split(/\r?\n/).length, 1);
   assert.match(previewDoc, /^!\[.+\]\(preview\.svg\)$/);
+}
+
+// Human-facing introduction: plain language, complete tool list, no unresolved placeholders.
+const readme = read('README.md');
+assert.match(readme, /v0\.9\.0/);
+for (const tool of ['zhao_check', 'zhao_watch', 'zhao_mirror', 'zhao_claims', 'zhao_scar']) assert.match(readme, new RegExp(tool));
+for (const card of ['[ENV]', '[WORK]', '[ANCHOR]', '[META]']) assert.ok(readme.includes(card), `README must explain ${card}`);
+assert.match(readme, /只装识神不会发生任何事/);
+assert.doesNotMatch(readme, /\b(?:TODO|TBD|FIXME)\b/);
+const detail = read('docs/DETAIL.md');
+assert.match(detail, /186/);
+assert.match(detail, /v0\.9\.0/);
+
+// Public-release hygiene: shipped text must not contain developer-local absolute paths,
+// internal workspace/research references, or real-looking credentials.
+const shipped = [];
+(function walk(dir, rel) {
+  for (const entry of fs.readdirSync(path.join(pkgDir, dir), { withFileTypes: true })) {
+    const nextRel = rel ? `${rel}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) walk(path.join(dir, entry.name), nextRel);
+    else if (entry.isFile() && /\.(?:md|json|jsonl|mjs|js|cjs|yml|svg)$/.test(entry.name)) shipped.push(nextRel);
+  }
+})('.', '');
+assert.ok(shipped.length > 40, 'hygiene scan should cover lib, skills, docs, locale and tests');
+for (const rel of shipped) {
+  const text = read(rel);
+  assert.doesNotMatch(text, /[A-Za-z]:[\\/]Users[\\/]/, `${rel} leaks a user-profile path`);
+  assert.doesNotMatch(text, /\/(?:home|Users)\/[A-Za-z0-9._-]+\//, `${rel} leaks a POSIX home path`);
+  assert.doesNotMatch(text, /research\/shishen-feedback|IMPLEMENTATION_0\.\d|default[-]workspace|evolved\/zhao/, `${rel} leaks an internal workspace or research reference`);
+  assert.doesNotMatch(text, /\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{10,}\b|\bsk-[A-Za-z0-9]{16,}\b|\bAKIA[0-9A-Z]{16}\b|\bxox[baprs]-[A-Za-z0-9-]{10,}\b/, `${rel} looks like it contains a credential`);
 }
 const icon = read('icon.svg');
 const preview = read('docs/preview.svg');
@@ -133,4 +165,4 @@ dispose();
 assert.equal(registered.length, 0);
 dispose();
 
-console.log('smoke PASS: zhao-shishen v0.4.0 empty patch (no global rows), six independent module exports (no Yuanshen read), no hardcoded mode id, zhao-playbook skill, four tool registrations + check/mirror/watch/claims basics, metadata/artwork');
+console.log('smoke PASS: zhao-shishen v0.9.0 empty patch (no global rows), six independent module exports (no Yuanshen read), no hardcoded mode id, zhao-playbook skill, four tool registrations + check/mirror/watch/claims basics, metadata/artwork');

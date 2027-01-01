@@ -196,6 +196,65 @@ test('claim:gate: PASS only when all required criteria and anchors pass; toleran
   await rejects('claim:gate', { claim: 'x', criteria: [{ id: 'a', pass: true, mode: 'min' }] }, /不能同时/);
 });
 
+test('claim:gate strict adds self-declared scope/source without changing legacy calls', async () => {
+  const criteria = [{ id: 'invertible', pass: true }];
+  const legacy = await runVerify('claim:gate', { claim: 'legacy call', criteria });
+  assert.equal(legacy.verdict, 'PASS');
+  assert.equal(Object.hasOwn(legacy, 'strict'), false);
+  assert.equal(Object.hasOwn(legacy, 'scope'), false);
+
+  const scope = { quantifier: 'forall', domain: 'full Hilbert space' };
+  const source = { kind: 'proved-here', ref: 'note.md' };
+  const strictPass = await runVerify('claim:gate', {
+    claim: 'scoped pass', criteria, strict: true, scope, source, assumptions: ['H is Hermitian'],
+  });
+  assert.equal(strictPass.verdict, 'PASS');
+  assert.equal(strictPass.strict, true);
+  assert.deepEqual(strictPass.scope, scope);
+  assert.deepEqual(strictPass.source, source);
+  assert.deepEqual(strictPass.assumptions, ['H is Hermitian']);
+  assert.equal(Object.hasOwn(strictPass, 'metadataBlockers'), false);
+
+  // A self-declared field that is missing, blank or outside the enum blocks PASS.
+  const bare = await runVerify('claim:gate', { claim: 'bare strict', criteria, strict: true });
+  assert.equal(bare.verdict, 'INCONCLUSIVE');
+  assert.equal(bare.claim, 'bare strict');
+  assert.equal(bare.criteria[0].status, 'PASS');
+  assert.match(bare.metadataBlockers.join(';'), /scope/);
+  assert.match(bare.metadataBlockers.join(';'), /source/);
+  assert.match(bare.next, /do not report PASS/);
+
+  const badValues = await runVerify('claim:gate', {
+    claim: 'bad values', criteria, strict: true,
+    scope: { quantifier: 'all', domain: '  ' }, source: { kind: 'trust-me' }, assumptions: ['ok', 7],
+  });
+  assert.equal(badValues.verdict, 'INCONCLUSIVE');
+  assert.equal(badValues.metadataBlockers.length, 4);
+  assert.deepEqual(badValues.scope, { quantifier: 'all', domain: '  ' });
+  assert.deepEqual(badValues.source, { kind: 'trust-me' });
+
+  // Failure of a required criterion still dominates missing metadata.
+  const failed = await runVerify('claim:gate', {
+    claim: 'failed criterion', criteria: [{ id: 'invertible', pass: false }], strict: true,
+  });
+  assert.equal(failed.verdict, 'FAIL');
+  assert.ok(failed.metadataBlockers.length > 0);
+
+  // Without strict the new fields are only echoed; the legacy verdict is unchanged.
+  const loose = await runVerify('claim:gate', {
+    claim: 'not strict', criteria, scope: { quantifier: 'exists' },
+  });
+  assert.equal(loose.verdict, 'PASS');
+  assert.deepEqual(loose.scope, { quantifier: 'exists' });
+  assert.equal(Object.hasOwn(loose, 'strict'), false);
+  const explicitFalse = await runVerify('claim:gate', { claim: 'false', criteria, strict: false });
+  assert.equal(explicitFalse.verdict, 'PASS');
+  assert.equal(explicitFalse.strict, false);
+
+  await rejects('claim:gate', { claim: 'x', criteria, strict: 'yes' }, /strict 必须是 boolean/);
+  await rejects('claim:gate', { claim: 'x', criteria, strict: true, other: 1 }, /未知参数/);
+});
+
 test('risk:audit refuses to pass catastrophic downside despite positive mean', async () => {
   const catastrophic = await runVerify('risk:audit', { values: [100, 100, 100, 100, 100, 100, 100, 100, 100, -50], maxLoss: 10 });
   assert.ok(catastrophic.mean > 0);

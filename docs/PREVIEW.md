@@ -1,1 +1,1 @@
-![Shishen for Zhao: the Zhao mode's tool and automatic-perception plugin, with session-only feedback layers](preview.svg)
+![Shishen for Zhao: a session-only dashboard and helper tools for the AI assistant in Yuanshen mode — showing what was changed, verified and failed](preview.svg)
