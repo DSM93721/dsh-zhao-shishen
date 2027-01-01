@@ -17,7 +17,7 @@ const manifest = JSON.parse(read('package.json'));
 const patch = read('cordis.patch.yml');
 
 assert.equal(manifest.name, '@dsm93721/dsh-zhao-shishen');
-assert.equal(manifest.version, '0.9.0');
+assert.equal(manifest.version, '0.12.0');
 assert.equal(manifest.dsh?.bundle?.patch, './cordis.patch.yml');
 assert.equal(manifest.dependencies, undefined);
 for (const entry of ['cordis.patch.yml', 'lib', 'skills', 'locale/*.json', 'docs', 'icon.svg', 'CHANGELOG.md']) assert.ok(manifest.files.includes(entry), `files must include ${entry}`);
@@ -63,7 +63,7 @@ assert.match(skill, /^---\nname: zhao-playbook\ndescription: .+\n---\n/);
 assert.match(skill, /\[ENV\].*\[WORK\].*\[META\]/s);
 assert.match(skill, /\[zhao finish check\]/);
 assert.match(skill, /不读取元神/);
-for (const tool of ['zhao_check', 'zhao_watch', 'zhao_scar', 'zhao_mirror']) assert.match(skill, new RegExp(tool));
+for (const tool of ['zhao_check', 'zhao_watch', 'zhao_scar', 'zhao_mirror', 'zhao_claims', 'zhao_handoff']) assert.match(skill, new RegExp(tool));
 
 // Bundle metadata, localized detail documents and artwork.
 for (const [locale, expectedTitle] of [['en', 'Zhao · Shishen'], ['zh', '照 · 识神']]) {
@@ -73,7 +73,7 @@ for (const [locale, expectedTitle] of [['en', 'Zhao · Shishen'], ['zh', '照 ·
   assert.ok(meta.description.length > 100);
   assert.ok(meta.description.length <= 900, `${locale} description must stay a short plain-language introduction`);
   assert.match(meta.description, /zhao_check/);
-  assert.match(meta.description, /0\.9\.0/);
+  assert.match(meta.description, /0\.12\.0/);
   assert.doesNotMatch(meta.description, /zhao-shishen/);
   assert.match(meta.description, /元神/);
   assert.doesNotMatch(meta.description, /未央|weiyang/i);
@@ -85,14 +85,14 @@ for (const [locale, expectedTitle] of [['en', 'Zhao · Shishen'], ['zh', '照 ·
 
 // Human-facing introduction: plain language, complete tool list, no unresolved placeholders.
 const readme = read('README.md');
-assert.match(readme, /v0\.9\.0/);
-for (const tool of ['zhao_check', 'zhao_watch', 'zhao_mirror', 'zhao_claims', 'zhao_scar']) assert.match(readme, new RegExp(tool));
-for (const card of ['[ENV]', '[WORK]', '[ANCHOR]', '[META]']) assert.ok(readme.includes(card), `README must explain ${card}`);
+assert.match(readme, /v0\.12\.0/);
+for (const tool of ['zhao_check', 'zhao_watch', 'zhao_mirror', 'zhao_claims', 'zhao_handoff', 'zhao_scar']) assert.match(readme, new RegExp(tool));
+for (const card of ['[ENV]', '[WORK]', '[ANCHOR]', '[META]', '[HANDOFF]']) assert.ok(readme.includes(card), `README must explain ${card}`);
 assert.match(readme, /只装识神不会发生任何事/);
 assert.doesNotMatch(readme, /\b(?:TODO|TBD|FIXME)\b/);
 const detail = read('docs/DETAIL.md');
-assert.match(detail, /186/);
-assert.match(detail, /v0\.9\.0/);
+assert.match(detail, /215/);
+assert.match(detail, /v0\.12\.0/);
 
 // Public-release hygiene: shipped text must not contain developer-local absolute paths,
 // internal workspace/research references, or real-looking credentials.
@@ -139,7 +139,7 @@ const ctx = {
 const dispose = apply(ctx, {});
 assert.equal(name, 'tool-zhao');
 assert.deepEqual([...inject].sort(), ['systemPrompt', 'tools'], 'tool-zhao must inject systemPrompt for its [ANCHOR] context');
-assert.deepEqual(registered.map((entry) => entry.name).sort(), ['zhao_check', 'zhao_claims', 'zhao_mirror', 'zhao_watch']);
+assert.deepEqual(registered.map((entry) => entry.name).sort(), ['zhao_check', 'zhao_claims', 'zhao_handoff', 'zhao_mirror', 'zhao_watch']);
 const check = registered.find((entry) => entry.name === 'zhao_check');
 assert.equal(check.parameters.properties.op.enum.length, CHECK_OPS.length + VERIFY_OPS.length);
 const math = await check.execute({ op: 'math:eval', args: { expr: '2+2' } }, {});
@@ -165,4 +165,4 @@ dispose();
 assert.equal(registered.length, 0);
 dispose();
 
-console.log('smoke PASS: zhao-shishen v0.9.0 empty patch (no global rows), six independent module exports (no Yuanshen read), no hardcoded mode id, zhao-playbook skill, four tool registrations + check/mirror/watch/claims basics, metadata/artwork');
+console.log('smoke PASS: zhao-shishen v0.12.0 empty patch (no global rows), six independent module exports (no Yuanshen read), no hardcoded mode id, zhao-playbook skill, five tool registrations + check/mirror/watch/claims/handoff basics, metadata/artwork');

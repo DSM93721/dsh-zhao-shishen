@@ -2,6 +2,39 @@
 
 这里只记对使用者和开发者有意义的变化：每个版本解决什么真实问题、改了什么、边界在哪。更细的字段说明见 `README.md` 与 `docs/DETAIL.md`。
 
+## 0.12.0 — 生命周期标注：成员运行已结束，回执不再一直显示成还在 working
+
+- **解决的问题**：在 0.11.0 的真实 DSH 多子代理会话观察中，子代理已经结束、不再更新回执时，树根的 `[HANDOFF]` 仍会把它显示成 `working`，`working` 计数不减、还排在 `done` 前面，最长要等 60 分钟 TTL 才消失。宿主明明通过 `subagent/start` 与 `subagent/end` 知道子代理运行何时开始、以什么原因结束，回执层此前却没有接上这两个事件。同时，成员自己的 `overlap=N` 不区分来源是可见树根还是不可见同伴，容易造成归因歧义。
+- **新增 `ended=<stopReason>` 生命周期标注**：`tool-zhao` 只读订阅宿主 `subagent/start` 与 `subagent/end`。当 `subagent/end` 报告某子代理这一轮运行以当前 DSH 已知的 `completed` / `aborted` / `error` / `max-tokens` / `refusal` 结束，而它的回执仍自报 `working` 或 `blocked` 时，该回执在卡片、`status` 文本与结构化 `entry` / `entries` 里追加 `ended=<stopReason>`。`done` / `failed` 不标，树根不标；`stopReason` 是可由 backend 合并扩展的接口，未知值一律忽略不标。标注只是**宿主生命周期事实**：不改自报的 `state` / `summary` / `files` / `verify` / `next`，不删除回执、不改排序、不续 TTL、不进 `[WORK]` 或验证债，也不验证产出；`ended=completed` 不等于任务成功或回执作废，可续跑成员仍可再次被唤醒。监听器异常自吞，插件卸载时随监听一起释放；没有新增状态表、后台任务、op 或配置键。
+- **标注怎样消失**：该成员下一次成功 `post` 更新同一条回执时，只去掉被更新那一条的标注（合并更新仍保留 `task/files/verify/next`）；宿主报告同一成员的新 `subagent/start` 时，清除该成员所有回执上的标注；回执过期、被淘汰、被撤回、根会话销毁或插件卸载也会清掉。标注只出现在调用者本来就看得见的条目上，隐藏同伴的 `ended` 不进入非根成员的输出。没有 `subagents` 服务而退化为每代理自己的板时，不出现标注。
+- **自己的重叠计数分出隐藏份额**：调用者**自己的**回执若含隐藏同伴命中，卡片与 `status` 写成 `overlap=N(hidden=H)`，结构化条目带可选数字字段 `overlapHidden=H`，帮助成员分清“与可见树根重叠”和“需要请主代理协调的不可见同伴信号”。树根与 `all` 视角不附这种显式拆分。任何可见行的普通 `overlap=N` 仍含隐藏命中，可由相减或逐路径提交推算隐藏同伴的自报写集关系；`(hidden=H)` 只是给自己那一行的归因补充，**不是保密边界**。
+- **展示名回退修正与文档澄清**：缺少 `namesOf` 等目录信息时，非根成员一律回退为 `member`，不再因会话头写 `origin:'user'` 而显示成 `lead`；归属与权限始终按内部 Agent id。操作手册、README 与实现说明统一澄清：隐藏同伴的明细不进卡片、`status` 与结构化条目，也不计入可见状态计数，但可见行的总重叠数含隐藏同伴；不要把交接单当保密通道或传递敏感路径。
+- **测试与验证边界**：新增 `test/handoff-lifecycle.test.mjs` 9 项，覆盖只标 `working`/`blocked`、五种已知 `stopReason` 与非法事件、`post`/`start` 的清除与合并字段保留（含多回执时 `post` 只去被更新那条）、隐藏同伴的标注不泄露、自身 `(hidden=H)`/`overlapHidden` 与树根/`all` 不显式拆分、紧预算有界与 well-formed、插件事件接线与异常释放、非根回退。最终 **215/215** 离线单测 + `smoke PASS: zhao-shishen v0.12.0`。0.11.0 的默认视野等机械行为已在真实 DSH 多子代理会话中观察；**0.12.0 的新代码只做了离线测试与插件事件接线测试**，尚未在重载后的真实多代理会话中确认 `subagent/end` 是否送达、事件里的成员 id 是否与回执所有者一致。仍没有任何真实模型对照数据，不能宣称协同效果已提升。
+- **不做的事**：不改元神包；不新增写盘、网络、后台任务、消息发送、`agent.inject/steer`、持久化或锁；仍不派活、不发消息、不验证自报、不阻断写入。
+
+## 0.11.0 — 协同防线：独立先行视野、每成员命名空间与配额、合并更新、自报写集重叠提示
+
+- **背景**：0.10.0 首次让同树成员共享交接单，但全员互看时，独立作业的子代理第一步就可能读到主代理或同伴的 `done` 摘要，带来锚定风险；再次 `post` 会整体替换回执，只报完成就可能静默抹掉 `task/files/next`；同 id 可被他人占用，单个成员可灌满整板；卡片装填先丢条目再缩摘录，与手册不符。
+- **默认改为独立先行视野（`handoff.visibility: independent`）**：树根（主代理）看到全树回执；非根成员只看到自己的回执与树根的回执，看不到同伴的摘要；没有可见回执时卡片完全沉默。`post.overlaps`、`evicted` 与文本明细也只列可见同伴，隐藏同伴只给数量。配置 `handoff.visibility: all` 可恢复全员互看，供需要小组互审时显式选择；非法值回退 `independent`。这是读接口视野与披露脱敏，不是权限或安全隔离；树根回执仍对全体可见，主代理不应在成员独立作业时把最终答案提前写进自己的回执。
+- **每成员 id 命名空间**：不同成员可以用同一个短 id，互不覆盖、互不抢占；`status{id}` 可返回多个同名可见回执，`retract{id}` 只撤自己的。**行为变化**：不再出现旧版的 `ZHAO_HANDOFF_ID_TAKEN` 与 `ZHAO_HANDOFF_NOT_OWNER`。
+- **每成员配额与可见淘汰**：每次成功 `post` 先按 `maxPerOwner`（默认 8）淘汰该成员自己最旧的多余回执；仍超过 `maxReceipts`（默认 24）时优先回收发帖者自己的更旧回执，只有没有自有旧回执可淘汰的新成员首次进入满板时才全局淘汰最久一条，绝不淘汰刚贴的这条。成功 `post` 新增 `evicted`（只列可见项）与 `hiddenEvictedCount`；隐藏项只报数量。
+- **合并式更新**：对已有的自己的 `id` 再次 `post`，只更新给了的字段；可选 `task/files/verify/next` 省略即保留，传 `null` 清除，给合法值替换。校验仍先于任何写板，非法输入不改看板。**0.10.0 的整体替换语义作废。**
+- **只读的自报写集重叠提示**：`post` 带 `files` 时，与其他成员活回执的自报路径做规范化比较（统一分隔符、去掉多余 `.` 段与前导 `./`、忽略大小写；相同路径或祖先/子目录关系算重叠；空、`/`、`.`、`./` 视为根）。命中会在 `post.overlaps`、卡片与 `status` 的 `overlap=N` 里提示；默认独立视野下，可见同伴列明细，隐藏同伴只计 `hiddenOverlapCount` 与数量文本。它只是提示：不读磁盘、不是锁、不阻止也不回滚写入、不保证查全，文件清单本身也是自报。
+- **卡片装填顺序修复**：`[HANDOFF]` 先把摘录从 48 试到 32/24/16，尽量保住当前条数；只有 16 码点仍放不下才按 `blocked → failed → working → done` 丢尾部条目。紧预算下的有界截断与 well-formed 保证不变。
+- **展示名回退与遮罩加固**：缺会话头时非根成员回退为 `member`，不再可能显示成 `lead`；短根 id 的整词遮罩不再误伤其他名字。归属与权限始终按内部 Agent id，不按展示名。
+- **配置接线**：`tool-zhao` 的 `config.handoff` 只读取白名单 `visibility/ttlMs/maxReceipts/maxPerOwner/maxBoards/maxRenderEntries/maxChars`，非法值回退默认；元神预设不写 `handoff` 块时使用默认 `independent`。
+- **测试**：新增 `test/handoff-v2.test.mjs` 10 项，并更新 `test/handoff.test.mjs` 10 项以匹配新语义；覆盖默认独立先行视野、`all` 恢复与非法值回退、合并更新、重叠规范化与可见/隐藏明细、隐藏淘汰脱敏、自己优先回收、零清除中性文案、六条装填回归、配置白名单与展示名回退。全量 **206** 项离线单测 + smoke 通过。发布时 0.11.0 新代码仅离线验证；随后在真实 DSH 多子代理会话中观察了默认独立先行视野、隐藏重叠只报数量、合并更新与树根总览，具体边界见 README「现在的成色」。
+
+## 0.10.0 — 协同第一块：同一子代理树共享的交接单 `zhao_handoff` 与 `[HANDOFF]`
+
+- **问题**：主代理带多个子代理并行时，各自只看见自己的 `[ENV-SUB]` / `[WORK]` / `[META]`，主会话的 `[ENV]` 只有团队与子代理粗计数；谁领了什么、做到哪、卡在哪、自报验证了什么，只能靠长对话或逐个追问。识神此前没有跨代理可见面。
+- **新增工具 `zhao_handoff`**：同树成员（根 `lead` 与各子代理）共用一块会话内回执板，按 `subagents.rootOf(agent)` 的树根隔离。`post{id,state,summary,task?,files?,verify?,next?}` 登记自己的回执（`state ∈ working|done|blocked|failed`），`status{id?}` 查看，`retract{id}` 撤回自己的，`clear` 清自己的、树根可 `all:true` 清整板。输入严格校验，未知字段、空摘要、越界与非法枚举一律拒绝且不改看板。
+- **自报而不是验证**：回执是成员显式自报，返回恒带 `recorded: true`（post/status）、`verified: false`、`persisted: false`，模型可见文本恒标 `self-reported, not verified`；不验证、不扫描正文、不发消息、不派活、不写盘、不联网、不进收尾债务。结构化条目不含成员会话 id。
+- **自动卡片 `[HANDOFF]`**：同树看板有可见且未过期的回执时出现，无回执完全沉默。头部给可见范围里的 `count/members/working/done/blocked/failed`；最多 6 条 `id[state/展示名] "摘录"`（可附自报 `verify=`），优先级 `blocked → failed → working → done`，同状态按最近更新。摘录最多 48 个 Unicode 码点，紧时缩到 32/24/16；清洗 ANSI、控制/格式/零宽/双向等字符，双引号变单引号；整行默认 ≤640 UTF-16 码元，保持单行 well-formed。
+- **有界内存**：每条 TTL 默认 60 分钟（仅 `post` 续期，`status` 与渲染不续期）；每树最多 24 条，最多保留 64 个活跃树板（LRU）；根会话销毁清整板，子代理销毁后回执仍在，交给 TTL。没有 `subagents` 服务时退化为每代理自己的板。
+- **不改元神**：不读取或修改元神包；没有新持久化、后台任务、网络调用或消息发送。
+- **测试与边界**：新增 `test/handoff.test.mjs` 10 项，覆盖同树共享与跨树隔离、归属与原子性、输入校验与码点边界、TTL、回执与树板 LRU、clear 权限、卡片优先级/上限/清洗/紧预算、根与子会话销毁语义、插件接线。全量 **196** 项离线单测 + smoke 通过。真实模型协作的对照实验尚未做，本版只交付并验证机制；其中全员互见、全局 id、整体替换等初始语义随后在 0.11.0 调整。
+
 ## 0.9.0 — 验证识别更准，失败能看出是谁挂的，等价目录归一
 
 - **能认出更多真实的测试/检查命令**：识别表改为结构化规则 `{label, runner, regex}`，覆盖 `npx`/`pnpm exec`/`yarn dlx`/`bunx` 包装、`.venv/bin/…` 与 Windows 路径前缀，以及 tox、nox、hatch、rspec、phpunit、mix、swift、flutter、zig、bazel、meson、ctest、playwright、cypress、ava、go build、dotnet build、gradle build/check、mvn package/verify、ruff check、black --check、prettier --check、cargo fmt --check、golangci-lint、rubocop、stylelint、shellcheck、yamllint 等。

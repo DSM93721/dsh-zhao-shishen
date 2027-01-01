@@ -1,6 +1,6 @@
 {
   "name": "@dsm93721/dsh-zhao-shishen",
-  "version": "0.9.0",
+  "version": "0.12.0",
   "type": "module",
   "license": "MIT",
   "homepage": "https://github.com/DSM93721/dsh-zhao-shishen#readme",
@@ -38,6 +38,7 @@
     "agent-telemetry",
     "claim-anchor",
     "subagent-sense",
+    "subagent-lifecycle",
     "zhao",
     "zhao-check",
     "zhao-watch",
@@ -49,7 +50,7 @@
     "照",
     "识神"
   ],
-  "description": "照 · 识神：给「元神」模式里的 AI 助手一副仪表盘和五件小工具。它会在每一步自动提示刚刚改过什么、测试或检查过没有、在哪失败过、哪些结论是自己钉下的；还提供 zhao_check（20 项确定性计算与核验）、zhao_watch（五分钟内的看图记忆）、zhao_mirror（一次不留痕的反观）、zhao_claims（主张看板）和 zhao_scar（同参数重复失败的刹车）。所有状态只在当前会话内存，不跨会话、不写凭据、不改默认模型或权限。本包不声明预设，由 @dsm93721/dsh-zhao-agent 声明的元神模式作为子插件装入后才生效。",
+  "description": "照 · 识神：给「元神」模式里的 AI 助手一副仪表盘和六件小工具。每一步自动提示它刚改过什么、测试或检查过没有、在哪失败过、哪些结论是自己钉下的；还提供 zhao_check（20 项确定性计算与核验）、zhao_watch（五分钟内的看图记忆）、zhao_mirror（一次不留痕的反观）、zhao_claims（主张看板）、zhao_handoff（供同一子代理树共享的自报交接单：默认主代理看全树、成员只看自己和树根；支持合并更新、写集重叠提示与成员运行结束标注）和 zhao_scar（同参数重复失败的刹车）。所有状态只在当前会话内存，不跨会话、不写凭据、不改默认模型或权限。本包不声明预设，由 @dsm93721/dsh-zhao-agent 声明的元神模式作为子插件装入后才生效。",
   "icon": "icon.svg",
   "exports": {
     "./tool-zhao": "./lib/index.js",
@@ -64,7 +65,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "test": "node --test --test-concurrency=4 test/sub-sense.test.mjs test/check.test.mjs test/anchor-card.test.mjs test/claims.test.mjs test/tools.test.mjs test/env-context.test.mjs test/net-probe.test.mjs test/vision.test.mjs test/immune.test.mjs test/metabolism.test.mjs test/metabolism-host.test.mjs test/lint.test.mjs test/work-state.test.mjs test/lint-freshness.test.mjs test/feedback.test.mjs test/error-class.test.mjs test/senses.test.mjs test/verify-evidence.test.mjs test/verify-recognition.test.mjs test/preset.test.mjs test/taihe/verify.test.mjs && node test/smoke.mjs"
+    "test": "node --test --test-concurrency=4 test/sub-sense.test.mjs test/check.test.mjs test/anchor-card.test.mjs test/claims.test.mjs test/handoff.test.mjs test/handoff-v2.test.mjs test/handoff-lifecycle.test.mjs test/tools.test.mjs test/env-context.test.mjs test/net-probe.test.mjs test/vision.test.mjs test/immune.test.mjs test/metabolism.test.mjs test/metabolism-host.test.mjs test/lint.test.mjs test/work-state.test.mjs test/lint-freshness.test.mjs test/feedback.test.mjs test/error-class.test.mjs test/senses.test.mjs test/verify-evidence.test.mjs test/verify-recognition.test.mjs test/preset.test.mjs test/taihe/verify.test.mjs && node test/smoke.mjs"
   },
   "files": [
     "LICENSE",

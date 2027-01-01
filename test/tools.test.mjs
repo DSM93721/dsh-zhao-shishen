@@ -4,7 +4,7 @@ import { makeHarness } from './fixtures.mjs';
 
 test('registration exposes calculator and visual memory tools without global guidance', () => {
   const harness = makeHarness();
-  assert.deepEqual(harness.registered.map((item) => item.name).sort(), ['zhao_check', 'zhao_claims', 'zhao_mirror', 'zhao_watch']);
+  assert.deepEqual(harness.registered.map((item) => item.name).sort(), ['zhao_check', 'zhao_claims', 'zhao_handoff', 'zhao_mirror', 'zhao_watch']);
   for (const tool of harness.registered) {
     assert.equal(tool.host, 'bound');
     assert.equal(tool.parameters.type, 'object');

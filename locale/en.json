@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Zhao · Shishen",
-    "description": "Zhao · Shishen (v0.9.0): a small dashboard and five helper tools for the AI assistant inside the Yuanshen (元神) mode. On every step it tells the model what it just changed, what was verified, what failed, and which notes it pinned; it also offers zhao_check (20 deterministic checks), zhao_watch (five minutes of image recall), zhao_mirror (a reflection card that is not saved), zhao_claims (pinned claims) and zhao_scar (a brake for repeated identical failing calls). All state lives in current-session memory: nothing persists across sessions, no credentials are written, and default models or permissions are never changed. The package declares no preset of its own and is mounted as a child plugin by the Yuanshen mode from @dsm93721/dsh-zhao-agent.",
+    "description": "Zhao · Shishen (v0.12.0): a dashboard and six helper tools for the AI assistant in the Yuanshen (元神) mode. Each step surfaces what changed, what was verified, what failed, and which notes were pinned. Tools: zhao_check (20 deterministic checks), zhao_watch (five minutes of image recall), zhao_mirror (an unsaved reflection card), zhao_claims (pinned claims), zhao_handoff (a self-reported handoff board for one subagent tree: the lead sees all by default, members see their own receipts and the lead's; merged updates, write-set overlap hints, and ended marks when a run finishes) and zhao_scar (a brake on repeated identical failing calls). All state lives in session memory: nothing persists across sessions, no credentials are written, and default models or permissions are never changed. The package declares no preset and is mounted by the Yuanshen mode from @dsm93721/dsh-zhao-agent.",
     "detail": "docs/PREVIEW.md"
   }
 }
