@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Zhao · Shishen",
+    "description": "Zhao's managed tools, automatic layers and playbook component package (v0.3.0), governed by Zhao · Yuanshen. It provides zhao_check (19 deterministic checks), zhao_watch, zhao_mirror, zhao_scar, plus environment, work-state, metabolism and immune modules and the zhao-playbook skill. All five entrypoints verify Yuanshen's frozen contract and pinned persona hash read-only before registering anything and fail closed. ENV/WORK/META are required contexts, scoped only to preset zhao-shishen and excluding subagents. The package declares no preset and no global Host rows; operational state stays bounded in session memory and is never written back to Yuanshen, across sessions or to credentials.",
+    "detail": "docs/PREVIEW.md"
+  }
+}

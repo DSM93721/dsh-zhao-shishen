@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <defs>
+    <linearGradient id="zhao-icon-ring" x1="8" y1="8" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5cc1b9"/>
+      <stop offset="1" stop-color="#2b7c80"/>
+    </linearGradient>
+  </defs>
+  <circle cx="18" cy="18" r="6.5" fill="none" stroke="url(#zhao-icon-ring)" stroke-width="2.6"/>
+  <circle cx="18" cy="18" r="2.4" fill="#e8bd63"/>
+  <g fill="#e2b45f">
+    <circle cx="18" cy="6" r="2.2"/>
+    <circle cx="30" cy="18" r="2.2"/>
+    <circle cx="18" cy="30" r="2.2"/>
+    <circle cx="6" cy="18" r="2.2"/>
+  </g>
+</svg>

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "照 · 识神",
+    "description": "照的受管工具、自动层与操作手册组件包（v0.3.0），受“照 · 元神”主包管理。提供 zhao_check（19 项确定性核验）、zhao_watch、zhao_mirror、zhao_scar，以及环境、工作态、代谢、免疫模块和 zhao-playbook 技能。五个入口启动前只读核验元神冻结契约与固定哈希，失败即拒绝注册；ENV/WORK/META 注册为必需上下文，只匹配照识神预设（id：zhao-shishen）并排除子代理。本包不声明预设、无全局 Host 行；业务状态仅在会话内存且有界，不写回元神、不跨会话、不写凭据。",
+    "detail": "docs/PREVIEW.zh.md"
+  }
+}

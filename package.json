@@ -1,0 +1,61 @@
+{
+  "name": "@dsm93721/dsh-zhao-shishen",
+  "version": "0.3.0",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/DSM93721/dsh-zhao-shishen#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DSM93721/dsh-zhao-shishen.git"
+  },
+  "bugs": {
+    "url": "https://github.com/DSM93721/dsh-zhao-shishen/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "ai-agent",
+    "verification",
+    "observability"
+  ],
+  "description": "照 · 识神：受“照 · 元神”主包管理的工具与自动层组件包。提供 zhao_check、zhao_watch、zhao_mirror、zhao_scar 及视觉/环境/工作态/代谢/免疫模块和 zhao-playbook 操作技能；每次加载先只读核验元神的冻结身份契约，不符即拒绝启动。本包不声明预设、不注册任何全局 Host 行、不设默认预设，是否加载、在哪个预设生效以及启用配置完全由元神主包 @dsm93721/dsh-zhao-agent 的“照识神”预设（id: zhao-shishen）管理；不写凭据、不跨会话持久化。",
+  "icon": "icon.svg",
+  "exports": {
+    "./tool-zhao": "./lib/index.js",
+    "./zhao-env-context": "./lib/env-context.js",
+    "./zhao-work-state": "./lib/work-state.js",
+    "./zhao-metabolism": "./lib/metabolism-host.js",
+    "./zhao-immune": "./lib/immune.js",
+    "./identity": "./lib/identity.js",
+    "./playbook": "./skills/zhao-playbook/SKILL.md",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=4 test/identity.test.mjs test/check.test.mjs test/tools.test.mjs test/env-context.test.mjs test/net-probe.test.mjs test/vision.test.mjs test/immune.test.mjs test/metabolism.test.mjs test/metabolism-host.test.mjs test/lint.test.mjs test/work-state.test.mjs test/preset.test.mjs test/taihe/verify.test.mjs && node test/smoke.mjs"
+  },
+  "files": [
+    "LICENSE",
+    "cordis.patch.yml",
+    "lib",
+    "skills",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "test",
+    "CHANGELOG.md",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20",
+    "dsh": "^0.4.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
