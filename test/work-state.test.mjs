@@ -33,7 +33,7 @@ function writeFile(dir, rel, content) {
 function makeSession(header = {}) {
   return {
     id: 'session-1',
-    header: { agentPreset: 'zhao-shishen', origin: 'startup', ...header },
+    header: { agentPreset: 'zhao-yuanshen', origin: 'startup', ...header },
   };
 }
 
@@ -89,7 +89,7 @@ function makeApplyContext(dir) {
 test('work-state config is strict and bounded', () => {
   assert.deepEqual(normalizeConfig({}), {
     enabled: true,
-    presets: ['zhao-shishen'],
+    presets: [],
     includeSubagents: false,
     maxChars: 640,
     maxFiles: 8,
@@ -101,10 +101,11 @@ test('work-state config is strict and bounded', () => {
     jsCheck: true,
     finishCheck: true,
   });
+  assert.deepEqual(normalizeConfig({ presets: [] }).presets, []);
   for (const bad of [
     { unknown: true },
     { enabled: 'yes' },
-    { presets: [] },
+    { presets: [''] },
     { includeSubagents: 1 },
     { maxChars: 100 },
     { maxFiles: 0 },
@@ -289,13 +290,16 @@ test('preset/subagent filtering, LRU sessions, truncation and disable are enforc
   const dir = tempDir(t);
   writeFile(dir, 'docs/a.md', '# a\n');
   const standard = makeSession({ agentPreset: 'standard', cwd: dir });
-  const state = createWorkState({}, { now: () => 1 });
+  const state = createWorkState({ presets: ['zhao-yuanshen'] }, { now: () => 1 });
   assert.equal(observeToolResult(state, makeExec(standard, 'write', { file_path: 'docs/a.md', content: '# a' }), success()).kind, 'ignored');
   const subagent = makeSession({ origin: 'subagent', cwd: dir });
   assert.equal(observeToolResult(state, makeExec(subagent, 'write', { file_path: 'docs/a.md', content: '# a' }), success()).kind, 'ignored');
   const included = createWorkState({ includeSubagents: true }, { now: () => 1 });
   observeToolResult(included, makeExec(subagent, 'write', { file_path: 'docs/a.md', content: '# a' }), success());
   assert.match(buildWorkContext(included.sessions.get('session-1'), included.config), /\[WORK\]/);
+  const perception = createWorkState({ includeSubagents: 'perception' }, { now: () => 1 });
+  observeToolResult(perception, makeExec(subagent, 'write', { file_path: 'docs/a.md', content: '# a' }), success());
+  assert.match(buildWorkContext(perception.sessions.get('session-1'), perception.config), /\[WORK\]/);
 
   const bounded = createWorkState({ maxSessions: 2, maxChars: 160 }, { now: () => 1 });
   for (let index = 0; index < 3; index += 1) {
@@ -443,7 +447,7 @@ test('turn stopping steers bounded finish reminders only while work debt is unre
   assert.match(directReminder, /\[LINT\]/);
 
   const { ctx, contexts, handlers, fire } = makeApplyContext(dir);
-  const dispose = apply(ctx, {});
+  const dispose = apply(ctx, { presets: ['zhao-yuanshen'] });
   const steered = [];
   const agent = { id: session.id, session, steer(message) { steered.push(message); } };
   const signal = new AbortController().signal;
@@ -558,7 +562,7 @@ test('apply registers a required context, filters sessions, clears on disposal a
       },
     },
   };
-  const dispose = apply(ctx, {});
+  const dispose = apply(ctx, { presets: ['zhao-yuanshen'] });
   assert.equal(name, 'zhao-work-state');
   assert.deepEqual([...inject].sort(), ['systemPrompt', 'tools']);
   assert.equal(contexts.length, 1);

@@ -22,7 +22,7 @@ function session(id = 'vision-session', header = {}) {
   return {
     id,
     seq: 10,
-    header: { agentPreset: 'zhao-shishen', ...header },
+    header: { agentPreset: 'zhao-yuanshen', ...header },
     ownEvents: () => [],
   };
 }
@@ -34,7 +34,7 @@ function visionExec(name, currentSession) {
 test('vision config has bounded defaults and rejects unsafe inputs', () => {
   const defaults = normalizeVisionConfig();
   assert.equal(defaults.enabled, true);
-  assert.deepEqual(defaults.presets, ['zhao-shishen']);
+  assert.deepEqual(defaults.presets, []);
   assert.equal(defaults.includeSubagents, false);
   assert.equal(defaults.ttlMs, 300_000);
   assert.equal(defaults.maxFrames, 12);
@@ -45,12 +45,13 @@ test('vision config has bounded defaults and rejects unsafe inputs', () => {
   assert.equal(defaults.autoInject, true);
   assert.equal(defaults.autoInjectFrames, 2);
   assert.equal(defaults.autoInjectCooldownMs, 30_000);
-  assert.deepEqual(VISION_DEFAULTS.presets, ['zhao-shishen']);
+  assert.deepEqual(VISION_DEFAULTS.presets, []);
   assert.throws(() => normalizeVisionConfig({ unknown: true }), /unknown config key/);
   assert.throws(() => normalizeVisionConfig({ ttlMs: 1000 }), /ttlMs/);
   assert.throws(() => normalizeVisionConfig({ maxFrames: 0 }), /maxFrames/);
   assert.throws(() => normalizeVisionConfig({ maxBytes: 1024 }), /maxBytes/);
-  assert.throws(() => normalizeVisionConfig({ presets: [] }), /presets/);
+  assert.deepEqual(normalizeVisionConfig({ presets: [] }).presets, []);
+  assert.throws(() => normalizeVisionConfig({ presets: [''] }), /presets/);
   assert.throws(() => normalizeVisionConfig({ includeSubagents: 'yes' }), /includeSubagents/);
   assert.throws(() => normalizeVisionConfig({ backfillEvents: 501 }), /backfillEvents/);
   assert.throws(() => normalizeVisionConfig({ autoInject: 'yes' }), /autoInject must be boolean/);
@@ -83,7 +84,7 @@ test('visual reel captures image blocks, dedupes, caps frames and bytes, and exp
     maxFrames: 3,
     maxBytes: 1_048_576,
     maxFramesPerResult: 2,
-    presets: ['zhao-shishen'],
+    presets: ['zhao-yuanshen'],
   }, { now: () => now, timer: false });
   const current = session();
 
@@ -178,10 +179,14 @@ test('visual reel enforces a byte budget and clear does not resurrect backfilled
   memory.dispose();
 });
 
-test('visual memory filters presets/subagents and can be disabled', () => {
+test('visual memory follows its mounting mode, filters subagents, and honors optional preset filters', () => {
   let now = 3_000_000;
-  const memory = createVisionMemory({}, { now: () => now, timer: false });
   const standard = session('standard', { agentPreset: 'standard' });
+  const follows = createVisionMemory({}, { now: () => now, timer: false });
+  assert.equal(follows.captureUserMessage(standard, { content: [{ type: 'image', attachment: img('f') }] }, now, 1), 1);
+  follows.dispose();
+
+  const memory = createVisionMemory({ presets: ['zhao-yuanshen'] }, { now: () => now, timer: false });
   const child = session('child', { origin: 'subagent' });
   assert.equal(memory.captureUserMessage(standard, { content: [{ type: 'image', attachment: img('x') }] }, now, 1), 0);
   assert.equal(memory.captureUserMessage(child, { content: [{ type: 'image', attachment: img('y') }] }, now, 1), 0);

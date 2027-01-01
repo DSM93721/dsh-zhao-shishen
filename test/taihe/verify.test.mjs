@@ -262,10 +262,11 @@ test('change:lens and change:diff expose arithmetic shape without pretending to 
 });
 
 test('VERIFY_OPS exposes only the curated set; unknown op fails clearly', async () => {
-  assert.equal(VERIFY_OPS.length, 17);
+  assert.equal(VERIFY_OPS.length, 18);
   assert.ok(VERIFY_OPS.includes('claim:gate'));
   assert.ok(VERIFY_OPS.includes('logic:syllogism'));
   assert.ok(VERIFY_OPS.includes('cipher:substitution'));
+  assert.ok(VERIFY_OPS.includes('numeric:check'));
   assert.ok(!VERIFY_OPS.includes('web:search'));
   await rejects('web:search', {}, /unknown op/);
 });

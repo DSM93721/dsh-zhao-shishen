@@ -4,7 +4,7 @@ import { makeHarness } from './fixtures.mjs';
 
 test('registration exposes calculator and visual memory tools without global guidance', () => {
   const harness = makeHarness();
-  assert.deepEqual(harness.registered.map((item) => item.name).sort(), ['zhao_check', 'zhao_mirror', 'zhao_watch']);
+  assert.deepEqual(harness.registered.map((item) => item.name).sort(), ['zhao_check', 'zhao_claims', 'zhao_mirror', 'zhao_watch']);
   for (const tool of harness.registered) {
     assert.equal(tool.host, 'bound');
     assert.equal(tool.parameters.type, 'object');
@@ -71,7 +71,7 @@ test('zhao_watch exposes map, captures image blocks, watches frames and clears',
     const session = {
       id: 'vision-tool-session',
       seq: 7,
-      header: { agentPreset: 'zhao-shishen' },
+      header: { agentPreset: 'zhao-yuanshen' },
       ownEvents: () => [],
     };
     const exec = { name: 'cua_run_code', agent: { id: session.id, session } };
@@ -130,7 +130,7 @@ test('zhao_watch auto-rehydrates absent recent frames through agent.inject', asy
     const session = {
       id: 'auto-vision-tool-session',
       seq: 3,
-      header: { agentPreset: 'zhao-shishen' },
+      header: { agentPreset: 'zhao-yuanshen' },
       ownEvents: () => [],
       deriveMessages: () => messages,
     };

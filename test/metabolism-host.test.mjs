@@ -83,7 +83,7 @@ function makeHarness(options = {}) {
   };
   const session = {
     id: 'session-1',
-    header: { agentPreset: 'zhao-shishen', origin: 'startup', ...(options.header || {}) },
+    header: { agentPreset: 'zhao-yuanshen', origin: 'startup', ...(options.header || {}) },
     requestContext() { return route; },
   };
   const dispose = apply(ctx, options.config || {});
@@ -106,14 +106,15 @@ function makeHarness(options = {}) {
 test('metabolism host config is strict and contains no quota or floor settings', () => {
   assert.deepEqual(normalizeConfig({}), {
     enabled: true,
-    presets: ['zhao-shishen'],
+    presets: [],
     includeSubagents: false,
   });
   for (const key of ['budgetTokens', 'maxTokens', 'floor', 'quota']) {
     assert.throws(() => normalizeConfig({ [key]: 1000 }), /unknown config key/);
   }
   assert.throws(() => normalizeConfig({ enabled: 'yes' }), /enabled must be boolean/);
-  assert.throws(() => normalizeConfig({ presets: [] }), /presets/);
+  assert.deepEqual(normalizeConfig({ presets: [] }).presets, []);
+  assert.throws(() => normalizeConfig({ presets: [''] }), /presets/);
   assert.throws(() => normalizeConfig({ includeSubagents: 1 }), /includeSubagents/);
 });
 
@@ -130,7 +131,7 @@ test('metabolism host registers a required observe-only organ and reports a firs
   const text = definition.text({ session: harness.session });
   assert.match(
     text,
-    /^\[META\] observe-only; no-quota; budget=next-step range; group=test-provider\/test-model\/zhao-shishen\/200000 n=0 W=200000 reserve=0\.700\[0\.700,0\.700\]/,
+    /^\[META\] observe-only; no-quota; budget=next-step range; group=test-provider\/test-model\/zhao-yuanshen\/200000 n=0 W=200000 reserve=0\.700\[0\.700,0\.700\]/,
   );
   assert.match(text, /floor=[0-9.]+ budget=\[[0-9.]+,[0-9.]+\] burn=\[[0-9.]+,[0-9.]+\] h=1 zone=green hard=0\.\.1/);
   assert.match(text, /missing=errorRate/);
@@ -140,8 +141,10 @@ test('metabolism host registers a required observe-only organ and reports a firs
   assert.equal(harness.handlers.length, 0);
 });
 
-test('metabolism host filters presets and subagents and can be disabled', () => {
-  const standard = makeHarness({ header: { agentPreset: 'standard' } });
+test('metabolism host follows its mounting mode by default and filters only when configured', () => {
+  const follows = makeHarness({ header: { agentPreset: 'standard' } });
+  assert.match(follows.contexts[0].text({ session: follows.session }), /\[META\] observe-only/);
+  const standard = makeHarness({ header: { agentPreset: 'standard' }, config: { presets: ['zhao-yuanshen'] } });
   assert.equal(standard.contexts[0].text({ session: standard.session }), '');
   const wildcard = makeHarness({ header: { agentPreset: 'standard' }, config: { presets: ['*'] } });
   assert.match(wildcard.contexts[0].text({ session: wildcard.session }), /\[META\] observe-only/);
@@ -151,7 +154,7 @@ test('metabolism host filters presets and subagents and can be disabled', () => 
   assert.match(included.contexts[0].text({ session: included.session }), /\[META\] observe-only/);
   const disabled = makeHarness({ config: { enabled: false } });
   assert.equal(disabled.contexts.length, 0);
-  for (const item of [standard, wildcard, subagent, included, disabled]) item.dispose();
+  for (const item of [follows, standard, wildcard, subagent, included, disabled]) item.dispose();
 });
 
 test('metabolism host updates only on new usage, caches duplicate assemblies, and keeps samples monotone', () => {
@@ -227,7 +230,7 @@ test('metabolism host collects bounded team, task and error features from live-s
   reduceHostEvent(state, { type: 'tool/call' });
   reduceHostEvent(state, { type: 'tool/result', data: { message: { isError: true } } });
   const collected = collectHostObservation(harness.ctx, harness.session, state);
-  assert.equal(collected.groupKey, 'test-provider/test-model/zhao-shishen/200000');
+  assert.equal(collected.groupKey, 'test-provider/test-model/zhao-yuanshen/200000');
   assert.equal(collected.usageTotal, 13500);
   assert.deepEqual(collected.observation, {
     contextWindow: 200000,
@@ -246,18 +249,18 @@ test('metabolism host collects bounded team, task and error features from live-s
 test('metabolism host keeps groups independent and resets its usage baseline on route or window change', () => {
   const harness = makeHarness();
   const text = () => harness.contexts[0].text({ session: harness.session });
-  assert.match(text(), /group=test-provider\/test-model\/zhao-shishen\/200000 n=0 /);
+  assert.match(text(), /group=test-provider\/test-model\/zhao-yuanshen\/200000 n=0 /);
   harness.setUsage({ uncachedInputTokens: 15000, outputTokens: 3000 });
   harness.emit({ type: 'assistant/message' });
   assert.match(text(), / n=1 /);
 
   harness.setRoute({ provider: 'other-provider', model: 'other-model', contextWindow: 200000 });
-  assert.match(text(), /group=other-provider\/other-model\/zhao-shishen\/200000 n=0 /);
+  assert.match(text(), /group=other-provider\/other-model\/zhao-yuanshen\/200000 n=0 /);
   harness.setRoute({ provider: 'test-provider', model: 'test-model', contextWindow: 200000 });
   assert.match(text(), / n=1 /);
 
   harness.setPressure({ pressureTokens: 60000, contextWindow: 100000 });
   harness.setRoute({ provider: 'test-provider', model: 'test-model', contextWindow: 100000 });
-  assert.match(text(), /group=test-provider\/test-model\/zhao-shishen\/100000 n=0 /);
+  assert.match(text(), /group=test-provider\/test-model\/zhao-yuanshen\/100000 n=0 /);
   harness.dispose();
 });

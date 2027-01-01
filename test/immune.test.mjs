@@ -19,7 +19,7 @@ import {
 function makeSession(header = {}) {
   return {
     id: 'session-1',
-    header: { agentPreset: 'zhao-shishen', origin: 'startup', ...header },
+    header: { agentPreset: 'zhao-yuanshen', origin: 'startup', ...header },
   };
 }
 
@@ -83,10 +83,10 @@ function makeHarness(options = {}) {
   return { ctx, handlers, registered, dispose, emitResult, pre };
 }
 
-test('immune config is explicit and defaults to a narrow Zhao-only reflex', () => {
+test('immune config is explicit, bounded, and has no hardcoded mode id', () => {
   assert.deepEqual(normalizeConfig({}), {
     enabled: true,
-    presets: ['zhao-shishen'],
+    presets: [],
     includeSubagents: false,
     mode: 'enforce',
     strikeThreshold: 2,
@@ -94,6 +94,7 @@ test('immune config is explicit and defaults to a narrow Zhao-only reflex', () =
     ttlMs: 3600000,
     maxScars: 64,
   });
+  assert.deepEqual(normalizeConfig({ presets: [] }).presets, []);
   for (const bad of [
     { mode: 'block' },
     { strikeThreshold: 0 },
@@ -101,7 +102,7 @@ test('immune config is explicit and defaults to a narrow Zhao-only reflex', () =
     { cooldownMs: -1 },
     { ttlMs: 999 },
     { maxScars: 0 },
-    { presets: [] },
+    { presets: [''] },
     { includeSubagents: 'yes' },
     { enabled: 1 },
   ]) {
@@ -171,8 +172,10 @@ test('preset and subagent filters keep the reflex scoped', () => {
   const standard = makeSession({ agentPreset: 'standard' });
   const defaultState = createImmuneState({ strikeThreshold: 1 });
   const standardExec = makeExec(standard);
-  assert.equal(observeToolResult(defaultState, standardExec, failure()).kind, 'ignored');
-  assert.equal(checkBeforeTool(defaultState, standardExec), undefined);
+  assert.equal(observeToolResult(defaultState, standardExec, failure()).kind, 'armed');
+  const filtered = createImmuneState({ strikeThreshold: 1, presets: ['zhao-yuanshen'] });
+  assert.equal(observeToolResult(filtered, standardExec, failure()).kind, 'ignored');
+  assert.equal(checkBeforeTool(filtered, standardExec), undefined);
 
   const subagent = makeSession({ origin: 'subagent' });
   const subExec = makeExec(subagent);
@@ -260,7 +263,7 @@ test('the zhao_scar tool exposes status and only one explicit forgiveness select
 });
 
 test('the tool is untracked outside the configured sessions and reports missing sessions', () => {
-  const state = createImmuneState({ presets: ['zhao-shishen'] });
+  const state = createImmuneState({ presets: ['zhao-yuanshen'] });
   const standard = makeSession({ agentPreset: 'standard' });
   const exec = makeExec(standard);
   const status = executeScarTool(state, { op: 'status' }, { ...exec, name: SCAR_TOOL });

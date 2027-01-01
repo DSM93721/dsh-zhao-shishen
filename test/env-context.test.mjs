@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   apply,
   buildEnvSnapshot,
+  classifyWebOutcome,
   createFeedbackState,
   detectHardware,
   formatHardware,
@@ -58,7 +59,7 @@ function makeHarness(options = {}) {
   const session = {
     id: 'session-1',
     seq: options.seq === undefined ? 0 : options.seq,
-    header: { agentPreset: 'zhao-shishen', origin: 'startup', ...(options.header || {}) },
+    header: { agentPreset: 'zhao-yuanshen', origin: 'startup', ...(options.header || {}) },
     requestContext() {
       return options.route === undefined
         ? { provider: 'zhao', model: 'auto', contextWindow: 200000 }
@@ -115,7 +116,7 @@ test('env context registers a required preset organ that survives optional runti
   assert.equal(definition.required, true);
   assert.equal(definition.interpolate, false);
   const text = definition.text({ session: harness.session });
-  assert.match(text, /^\[ENV\] preset=zhao-shishen route=zhao\/auto gateway=zhao/m);
+  assert.match(text, /^\[ENV\] preset=zhao-yuanshen route=zhao\/auto gateway=zhao/m);
   assert.match(text, /turn=7/);
   assert.match(text, /ctx=20-30% window=200k usage=in10k\/out0/);
   assert.match(text, /hw=cpu\d+t\/ram\d+(\.\d)?G/);
@@ -136,8 +137,10 @@ test('env context no longer registers an automatic method-habits prompt', () => 
   harness.dispose();
 });
 
-test('env context filters preset and subagents unless configured otherwise', () => {
-  const standard = makeHarness({ header: { agentPreset: 'standard' } });
+test('env context follows its mounting mode by default and filters only when configured', () => {
+  const follows = makeHarness({ header: { agentPreset: 'standard' } });
+  assert.match(follows.contexts[0].text({ session: follows.session }), /preset=standard/);
+  const standard = makeHarness({ header: { agentPreset: 'standard' }, config: { presets: ['zhao-yuanshen'] } });
   assert.equal(standard.contexts[0].text({ session: standard.session }), '');
   const wildcard = makeHarness({ header: { agentPreset: 'standard' }, config: { presets: ['*'] } });
   assert.match(wildcard.contexts[0].text({ session: wildcard.session }), /preset=standard/);
@@ -145,13 +148,22 @@ test('env context filters preset and subagents unless configured otherwise', () 
   assert.equal(subagent.contexts[0].text({ session: subagent.session }), '');
   const included = makeHarness({ header: { origin: 'subagent' }, config: { includeSubagents: true } });
   assert.match(included.contexts[0].text({ session: included.session }), /\[ENV\]/);
-  for (const item of [standard, wildcard, subagent, included]) item.dispose();
+  const perception = makeHarness({
+    header: { origin: 'subagent' },
+    config: { includeSubagents: 'perception' },
+    services: stateServices(),
+  });
+  const perceptionText = perception.contexts[0].text({ session: perception.session });
+  assert.match(perceptionText, /^\[ENV-SUB\] role=subagent/m);
+  assert.doesNotMatch(perceptionText, /preset=|route=|goal=|plan=|jobs=|team=|sub=/);
+  assert.doesNotMatch(perceptionText, /^\[ENV\]/m);
+  for (const item of [follows, standard, wildcard, subagent, included, perception]) item.dispose();
 });
 
 test('env context degrades cleanly when optional services are absent', () => {
   const harness = makeHarness({ missingServices: true });
   const text = harness.contexts[0].text({ session: harness.session });
-  assert.match(text, /^\[ENV\] preset=zhao-shishen/m);
+  assert.match(text, /^\[ENV\] preset=zhao-yuanshen/m);
   assert.match(text, /turn=7/);
   assert.doesNotMatch(text, /ctx=|usage=/);
   assert.doesNotMatch(text, /goal=|plan=|jobs=|team=|sub=|ws=|fb=/);
@@ -180,7 +192,7 @@ test('env context honors maxChars and can be disabled', () => {
 test('env context config validation is explicit', () => {
   assert.deepEqual(normalizeConfig({}), {
     enabled: true,
-    presets: ['zhao-shishen'],
+    presets: [],
     includeSubagents: false,
     pressureBand: 10,
     usageBand: 10000,
@@ -199,7 +211,8 @@ test('env context config validation is explicit', () => {
     workspaceListThreshold: 5,
   });
   assert.throws(() => normalizeConfig({ pressureBand: 0 }), /pressureBand/);
-  assert.throws(() => normalizeConfig({ presets: [] }), /presets/);
+  assert.deepEqual(normalizeConfig({ presets: [] }).presets, []);
+  assert.throws(() => normalizeConfig({ presets: [''] }), /presets/);
   assert.throws(() => normalizeConfig({ maxChars: 50 }), /maxChars/);
   assert.throws(() => normalizeConfig({ sensors: ['bogus'] }), /sensors/);
   assert.throws(() => normalizeConfig({ workspaceFiles: 6 }), /workspaceFiles/);
@@ -244,7 +257,7 @@ test('env snapshot uses pressure fallback and shows no invented numbers', () => 
     agents: { turnBoundaryOf: () => ({ lastTurn: 3 }) },
   };
   const session = {
-    header: { agentPreset: 'zhao-shishen' },
+    header: { agentPreset: 'zhao-yuanshen' },
     requestContext: () => ({ provider: 'other', model: 'm1' }),
   };
   const text = buildEnvSnapshot(ctx, session, {});
@@ -278,7 +291,7 @@ test('network fluctuation is a single compact line in the env snapshot', () => {
     agents: { turnBoundaryOf: () => ({ lastTurn: 7 }) },
   };
   const session = {
-    header: { agentPreset: 'zhao-shishen' },
+    header: { agentPreset: 'zhao-yuanshen' },
     requestContext: () => ({ provider: 'deepseek-official', model: 'deepseek-flash' }),
   };
   const okSample = {
@@ -437,4 +450,82 @@ test('feedback reducer is robust to missing fields and turn resets', () => {
   assert.equal(state.current.toolErrors, 0);
   assert.equal(reduceSessionEvent(state, null), state);
   assert.equal(state.current.toolErrors, 0);
+});
+
+test('web_fetch outcomes leave a bounded, host-only recency memo in ENV', () => {
+  const harness = makeHarness({ config: { network: false } });
+  harness.emit({ type: 'turn/start', data: { turn: 3 } });
+  harness.emit({
+    type: 'tool/call',
+    data: {
+      callId: 'w1',
+      name: 'web_fetch',
+      arguments: JSON.stringify({ url: 'https://www.google.com/search?q=private-query' }),
+    },
+  });
+  harness.emit({
+    type: 'tool/result',
+    data: {
+      message: {
+        toolCallId: 'w1',
+        isError: true,
+        content: [{ type: 'text', text: 'Error: request timed out after 20s' }],
+      },
+    },
+  });
+  harness.emit({
+    type: 'tool/call',
+    data: { callId: 'w2', name: 'web_fetch', arguments: JSON.stringify({ url: 'https://arxiv.org/abs/1234.5678' }) },
+  });
+  harness.emit({
+    type: 'tool/result',
+    data: { message: { toolCallId: 'w2', isError: false, content: [{ type: 'text', text: 'paper body' }] } },
+  });
+  harness.emit({
+    type: 'tool/call',
+    data: { callId: 'w3', name: 'web_fetch', arguments: JSON.stringify({ url: 'https://www.science.org/doi/10.1126/science.abc' }) },
+  });
+  harness.emit({
+    type: 'tool/result',
+    data: { message: { toolCallId: 'w3', isError: true, content: 'HTTP 403 Forbidden' } },
+  });
+  const text = harness.contexts[0].text({ session: harness.session });
+  assert.match(text, /^web=science\.org:403,arxiv\.org:ok,google\.com:timeout$/m);
+  assert.doesNotMatch(text, /private-query|1234\.5678|science\.abc|paper body/);
+  assert.equal(classifyWebOutcome({ message: { isError: true, content: '429 Too Many Requests' } }), '429');
+  assert.equal(classifyWebOutcome({ message: { isError: false } }), 'ok');
+  harness.dispose();
+});
+
+test('web host memo keeps only the most recent bounded hosts after repeated outcomes', () => {
+  const state = createFeedbackState();
+  for (let index = 0; index < 12; index += 1) {
+    const callId = `b${index}`;
+    reduceSessionEvent(state, {
+      type: 'tool/call',
+      data: { callId, name: 'web_fetch', arguments: JSON.stringify({ url: `https://host${index}.example/a?secret=1` }) },
+    });
+    reduceSessionEvent(state, {
+      type: 'tool/result',
+      data: { message: { toolCallId: callId, isError: index % 2 === 0 } },
+    });
+  }
+  assert.equal(state.webHosts.size, 8);
+  assert.ok(!state.webHosts.has('host0.example'));
+  assert.equal(state.webHosts.get('host10.example').cls, 'err');
+  assert.equal(state.webHosts.get('host11.example').cls, 'ok');
+  assert.equal(state.webHosts.get('host10.example').count, 1);
+  // Calling the same failing host twice keeps a concise consecutive count.
+  for (let index = 0; index < 2; index += 1) {
+    const callId = `g${index}`;
+    reduceSessionEvent(state, {
+      type: 'tool/call',
+      data: { callId, name: 'web_fetch', arguments: JSON.stringify({ url: 'https://www.google.com/' }) },
+    });
+    reduceSessionEvent(state, {
+      type: 'tool/result',
+      data: { message: { toolCallId: callId, isError: true, content: '403 Forbidden' } },
+    });
+  }
+  assert.equal(state.webHosts.get('google.com').count, 2);
 });
