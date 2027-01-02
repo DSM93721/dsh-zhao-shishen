@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "照 · 识神",
-    "description": "照 · 识神（v0.18.0）：给「元神」模式的 AI 助手一副仪表盘和六件小工具：自动提示改过什么、验证/检查过没有、在哪失败、钉下哪些结论；zhao_check（20 项确定性核验）、zhao_watch（看图记忆）、zhao_mirror（不留痕反观）、zhao_claims（主张看板）、zhao_handoff（子代理交接单）、zhao_scar（重复失败刹车：同参/保守壳族；isError 或结构化非 0 退出/超时/信号；成功写入清旧壳疤；behaviorCue:false 只隐藏 loop）；[ENV] 只读 loop=stall（10 分钟 4 次/3 签名/无进展，仅计入失败后亮，不拦截）。0.18.0：[WORK] verify 识别新增 pwsh 末端管道中的验证内核（Select-Object -Last、Select-String、Out-String、简单 ForEach/Where），只采信结构化退出码；-First、尾随语句、bash 管道仍不认。状态仅会话内存，不持久化、不写凭据、不改模型/权限；本包对外只提供零配置根入口：元神预设一行挂载，内部器官、默认值与手册登记均由识神自行装配。",
+    "description": "照 · 识神（v0.19.0）：给「元神」模式的 AI 助手一副仪表盘和六件小工具：自动提示改过什么、验证/检查过没有、在哪失败、钉下哪些结论；zhao_check（20 项确定性核验）、zhao_watch（看图记忆）、zhao_mirror（不留痕反观）、zhao_claims（主张看板）、zhao_handoff（子代理交接单）、zhao_scar（重复失败刹车：同参/保守壳族；isError 或结构化非 0 退出/超时/信号；成功写入清旧壳疤；behaviorCue:false 只隐藏 loop）；[ENV] 只读 loop=stall（10 分钟 4 次/3 签名/无进展，仅计入失败后亮，不拦截）。0.18.0：[WORK] verify 识别新增 pwsh 末端管道中的验证内核（Select-Object -Last、Select-String、Out-String、简单 ForEach/Where），只采信结构化退出码；-First、尾随语句、bash 管道仍不认。0.19.0：根入口默认让免疫只读观察子代理，每个子代理只在自己的 [ENV-SUB] 看到私有的 loop=stall；不建疤痕、永不拦截、账本不跨会话。状态仅会话内存，不持久化、不写凭据、不改模型/权限；本包对外只提供零配置根入口：元神预设一行挂载，内部器官、默认值与手册登记均由识神自行装配。",
     "detail": "docs/PREVIEW.zh.md"
   }
 }

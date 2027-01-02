@@ -1,4 +1,4 @@
-# 照 · 识神 DETAIL（v0.18.0）
+# 照 · 识神 DETAIL（v0.19.0）
 
 公开仓库：<https://github.com/DSM93721/dsh-zhao-shishen>（MIT）。姊妹主包（元神）：<https://github.com/DSM93721/dsh-zhao-agent>。
 
@@ -6,7 +6,7 @@
 
 ## 1. 定位
 
-- `@dsm93721/dsh-zhao-shishen@0.18.0` 是**元神模式里的工具与自动感知插件包**，不是独立预设，也不是另一个人格。
+- `@dsm93721/dsh-zhao-shishen@0.19.0` 是**元神模式里的工具与自动感知插件包**，不是独立预设，也不是另一个人格。
 - “元神”模式（id `zhao-yuanshen`）由 `@dsm93721/dsh-zhao-agent` 声明；它只在自己的预设里用一行零配置挂载本包唯一对外入口 `@dsm93721/dsh-zhao-shishen`。识神根入口（`lib/root.js`）在内部装配六个器官 + 自己注册一份操作手册，所有默认参数、卡片、免疫规则和技能登记都归识神自己；元神不点名器官、不传配置、不扫描技能目录。
 - `cordis.patch.yml` 是**空补丁**（`[]`）：本包不声明预设、不注册任何 Profile 全局行、不自行激活。只安装识神不会自动出现任何模式；必须由某个预设（当前是「元神」）挂载根入口，器官才在该预设作用域内生效。
 - 运行时**不读取**元神包（`yuanshen.json`、`persona.md` 或任何契约哈希），不做身份校验，也不导出 `./identity`；根入口和六个内部器官的注册前都没有身份闸门。元神身份只属于元神包自己。对外 `exports` 只有根入口和 locale/icon/package.json 资产；旧六个子路径与 `./playbook` 不再是公开导出。
@@ -25,6 +25,7 @@ preset zhao-yuanshen（元神模式，声明于 @dsm93721/dsh-zhao-agent）
     ├── 内部装配 lib/metabolism-host.js [META]
     ├── 内部装配 lib/immune.js          重复失败阻断 + zhao_scar
     ├── 内部装配 lib/sub-sense.js       [ENV-SUB]（仅子代理）
+    ├── 共用 lib/sense-text.js          根 [ENV] 与子代理感官的只读 scar=/loop= 格式器
     └── 自己注册 skills/zhao-playbook/SKILL.md → DSH skills.register（预设层 runtime skill）
 ```
 
@@ -51,12 +52,12 @@ preset zhao-yuanshen（元神模式，声明于 @dsm93721/dsh-zhao-agent）
 |---|---|---|
 | `zhao-env-context` | `false` | 只服务根会话；子代理的 `[ENV-SUB]` 由 `zhao-sub-sense` 输出 |
 | `tool-zhao` 的视觉记忆 | `false` | 只为根会话登记视觉帧 |
-| `zhao-immune` | `false` | 重复失败阻断不覆盖子代理 |
+| `zhao-immune` | `'perception'`（0.19.0 起） | 子代理只被只读观察：命中计入失败只写内容无关行为账本，产出自己的 `loop=`；不建疤痕桶、不武装、永不拦截，`[ENV-SUB]` 默认没有 `scar=` |
 | `zhao-work-state` | `'perception'` | 子代理有各自会话的 `[WORK]/[ERR]/[DIAG]/[LINT]`，不触发根会话式收尾提醒 |
 | `zhao-metabolism` | `'perception'` | 子代理有各自会话的 `[META]`，不继承主会话学习状态 |
 | `zhao-sub-sense` | 仅子代理 | 只对子代理输出 `[ENV-SUB] role=subagent`，主会话返回空 |
 
-`'perception'` 是“能力覆盖、身份不覆盖”；`true` 才是完整共享（含预设身份行与免疫），元神模式不使用该档。子代理默认不参与免疫，所以 `[ENV-SUB]` 没有 `scar=`。
+`'perception'` 是“能力覆盖、身份不覆盖”；`true` 才是完整共享（含预设身份行与免疫），元神模式不使用该档。0.19.0 起元神模式给 `zhao-immune` 选用只读的 `'perception'`：它只在 `tools/result` 观察子代理并按会话记录行为事件，不创建任何疤痕、不参与 `tools/pre-execute` 拦截；`[ENV-SUB]` 可有该子代理自己的 `loop=`，但没有 `scar=`，`zhao_scar status/forgive` 对它仍报 `tracked:false`。`includeSubagents:false` 完全不观察子代理；独立加载 `zhao-immune` 模块默认仍是 `false`；`true` 维持完整可武装/可拦截语义（此时 `[ENV-SUB]` 也可有 `scar=blocked:<tool>(Ns)`）。
 
 `tool-zhao` 的 `zhao_handoff` 与 `[HANDOFF]` 不走 `includeSubagents`：它用 `ctx.get('subagents').rootOf(agent)` 找到调用者所属子代理树的根，树根与所有后代读写同一块内存看板；`namesOf(agent)` 只用来取展示名（根通常是 `lead`，后代由宿主命名目录给出；DSH 中自定义子代理名可能是不带 `lead/` 前缀的裸名，例如 `reviewer`）。展示名只用于显示，归属与权限按内部 Agent id。没有该服务或目录抛错时，退化为每个代理一块自己的板，显示名回退：**非根成员一律为 `member`**（会话头写 `origin:'user'`、写 `subagent` 或缺头都一样，不再冒充 `lead`）；树根在头为 `subagent` 或 `delegationDepth > 0` 时也为 `member`，否则为 `lead`。若 `namesOf` 自己回退成裸 Session id，展示前按整词边界把调用者与树根的 id 分别遮成 `member`/`lead`（短 id 不会误改 `worker` 这类长名）。**遮罩只保证裸 id 整词**：宿主若把 id 嵌进带前后缀的名字（如 `agent-c`、`worker-r`）不会被识别；宿主自定义名也可以同名或自称 `lead`，展示层不保证不可冒充——归属与权限始终按内部 id，不按名字。成员会话 id 不渲染。**同一块板不等于互相可见**：默认 `independent` 视野下，非根成员的卡片与 `status` 只含自己的回执与树根的回执，见 §3.5。
 
@@ -212,12 +213,14 @@ preset zhao-yuanshen（元神模式，声明于 @dsm93721/dsh-zhao-agent）
 - 成功的 shell 写命令同样可使旧 shell 疤痕失效：一次 `pwsh`/`bash` 得到结构化正常成功（前台退出 0、无信号、未超时、非 aborted/stopped、非沙箱拒绝/运行器失败），且 `command` **开头命令词**命中固定词表——文件命令（`Set-Content`/`Out-File`/`Remove-Item`/`rm`/`cp`/`mkdir`/`tee` 等及别名、POSIX 文件命令）、`git` 的工作区子命令（`apply`/`checkout`/`switch`/`restore`/`reset`/`merge`/`rebase`/`stash`/`clean` 等）、`npm`/`pnpm`/`yarn`/`pip`/`cargo`/`dotnet`/`apt` 等安装/卸载/更新/清理类子命令。只看开头词（子命令型程序跳过选项后的第一个非选项词），并检查首个简单命令内至多 24 个词，遇只读/预览标记（`--dry-run`/`--check`/`--list`/`--stat`/`--version`/`-WhatIf`、`git`/`rsync` 含 `n` 的短开关、`tar -t…`、`unzip -l/-t`、`zip -s…`、`apt -s`、`git stash list/show`）即否决、退回上一规则。
 - 该判定**只可能多清 shell 疤痕，不会多拦**，也不会清非 shell。已知欠覆盖：重定向写文件、`sed -i`、`cargo fmt`/`gofmt -w`/`prettier --write` 等格式化器、解释器 `-e`/`-c`、构建生成器、`sudo`/环境变量前缀、`xargs`、`/bin/rm`、`cd x; rm y`、多行脚本与持久终端不触发；带取值选项的词法误读可能把未实际改动的成功命令当作修改。它不验证工作区真的变好。
 
-**行为停滞便签（0.16.0 / 0.16.1 / 0.17.0，只读）**
+**行为停滞便签（0.16.0 / 0.16.1 / 0.17.0 / 0.19.0，只读）**
 
-- 免疫另记一份**内容无关**的近期失败事件（时间戳 + 签名键，每会话至多 16 条，只看最近 10 分钟）。同一会话至少 4 次计入失败、来自至少 3 种不同签名、且期间没有成功的内置写或词表内 shell 写时，`[ENV]` 才可能出现 `loop=stall(fails=N,distinct=M,span=Km)`。只含三个整数，不含工具名、命令、参数、错误码或正文；不创建/延长/清除疤痕，不改变放行或拦截，不新增工具或 op；受 `feedback` 与 `optionalBudget` 约束，子代理不显示。阈值是工程判断，预期失败的诊断命令也会触发。
+- 免疫另记一份**内容无关**的近期失败事件（时间戳 + 签名键，每会话至多 16 条，只看最近 10 分钟）。同一会话至少 4 次计入失败、来自至少 3 种不同签名、且期间没有成功的内置写或词表内 shell 写时，`[ENV]` 才可能出现 `loop=stall(fails=N,distinct=M,span=Km)`。只含三个整数，不含工具名、命令、参数、错误码或正文；不创建/延长/清除疤痕，不改变放行或拦截，不新增工具或 op。根 `[ENV]` 的 `loop=` 受 `feedback` 与 `optionalBudget` 约束；0.16.0–0.18.0 默认档下子代理不显示，0.19.0 起子代理在默认只读档下显示在自己的 `[ENV-SUB]`（见下与 §4.4）。阈值是工程判断，预期失败的诊断命令也会触发。
 - 成功的内置写或词表内 shell 写清空全部事件；同签名成功只删除该键事件；普通成功、取消或只读 `view`、控制、未完成、无键结果不删事件。`forgive all` 清空全部事件，`forgive id/tool` 清当前疤痕桶内对应键的事件；若自定义更短 TTL/更小上限使疤痕先消失，`forgive` 文案会提示仍有行为历史。
 - `zhao-immune.behaviorCue`（布尔，默认 `true`；非布尔在加载时抛 `TypeError`）设为 `false` 时只隐藏便签：摘要返回 `undefined`，事件仍记录，疤痕、失效、拦截与 `forgive` 计数全部不变；`map` 的“当前配置”行显示实际值。热重载时若较新的 `false` 实例发布中性空摘要，会暂时遮蔽旧 `true` provider 的整张摘要（旧 `scar=` 也暂不显示，旧实例仍在拦截）；旧实例注销后恢复，干净重载或单实例不出现。
 - 0.17.0 起活动性闸门：每条会话记录多一个 `settled` 布尔。每次计入失败置回 `false` 并追加事件；`observeToolResultInner` 确认会话被跟踪后先把已有记录置为 `true` 再走原分支。因此任何其它被跟踪结果（普通/软成功、取消、只读 `view`、控制、未完成、无键）先让便签静默但不删旧事件；下一次计入失败若窗口内仍满足阈值立即重新显示，旧事件过期或被同签名成功删到阈值以下则不亮。`behaviorCue:false` 永不显示；`forgive` 残留提示继续按原始算术判断，便签静默时仍可能披露“行为停滞便签的历史仍有残留”。这是显示层节流，不判定进展是否真实。被免疫忽略的工具不改变闸门。
+- **0.19.0 子代理只读档**：根入口 `ORGAN_DEFAULTS.immune` 默认 `{includeSubagents:'perception'}`。`trackedSession(..., {forObservation:true})` 仅对 `tools/result` 观察路径放行只读子代理；`observeToolResultInner` 分类为计入失败后，在创建疤痕桶之前调用 `recordBehaviorFailure` 并返回 `{kind:'recorded',key,perceptionOnly:true}`。它只读已有 `state.sessions.get(session)` 取 `previous`，因此只读子代理连空疤痕 Map 都不分配；不写 `bucket.set`、不设 `blockedUntil`、`inspectScars`/`scarSenseSummary.entries` 为空、`checkBeforeTool` 与 `zhao_scar` 永不把它当疤痕跟踪。活动性闸门、同签名恢复、成功内置写/词表内 shell 写清空、`behaviorCue:false` 均按会话独立沿用。`zhao_scar map` 的“当前配置”行末尾追加 `includeSubagents=...`，`behaviorCue=... presets=...` 旧前缀顺序保留。
+- **0.19.0 已知取舍**：默认档的只读子代理没有可 `forgive` 的疤痕账本，其行为历史靠成功写或窗口到期清空。若热重载时旧实例为显式 `includeSubagents:true` 且未注销、新 `'perception'` 实例尚未为该子代理记录任何失败，按会话桥仍可能短暂返回旧实例的 `scar=` 并由旧实例拦截；新实例首条 `recorded` 后以其摘要遮蔽，旧实例注销后清理。干净重载或单实例不出现。`published` 强 Map 按会话持有桥 disposer，依赖宿主 `session/disposed` 与插件 `dispose`；未做长跑堆结论。`immune:{includeSubagents:undefined}` 会覆盖根默认并归一成 `false`（`map` 如实显示），JSON 无法表达 `undefined`。
 
 **工具、豁免与只读摘要**
 
@@ -313,7 +316,9 @@ note=host-injected; tokenMeter est/last (banded); not billing; omitted=unknown
 
 ### 4.4 `[ENV-SUB]`（`zhao-sub-sense`，仅子代理）
 
-原独立插件 `@local/zhao-sub-sense` 已并入本包（`lib/sub-sense.js`）。只对当前模式的子代理输出 `[ENV-SUB] role=subagent`：含 turn、ctx/window/usage、硬件、工具调用/错误计数、`web_fetch` 主机粗类便签与工作区线索；**不含** `preset=`/`route=` 身份行，也不含根会话的 goal/plan/jobs/team/subagents 全局态势。主会话与其他预设返回空；状态按 session 隔离、只在内存。`web=` 与 `[ENV]` 共用 `lib/web-memo.js` 的分类与老化，子代理没有 `scar=`。
+原独立插件 `@local/zhao-sub-sense` 已并入本包（`lib/sub-sense.js`）。只对当前模式的子代理输出 `[ENV-SUB] role=subagent`：含 turn、ctx/window/usage、硬件、工具调用/错误计数、`web_fetch` 主机粗类便签与工作区线索；**不含** `preset=`/`route=` 身份行，也不含根会话的 goal/plan/jobs/team/subagents 全局态势。主会话与其他预设返回空；状态按 session 隔离、只在内存。`web=` 与 `[ENV]` 共用 `lib/web-memo.js` 的分类与老化。
+
+0.19.0 起，`buildText` 在 `fb=` 之后、`web=` 之前用独立 `try/catch` 读取该 session 的只读桥 `readScarSense(session)`，并用 `lib/sense-text.js` 的共享格式器追加感官行：先 `scar=` 后 `loop=`。默认根预设的 `'perception'` 只产生该子代理自己的 `loop=stall(...)`，没有 `scar=`；`includeSubagents:true` 的完整档可同时显示 `scar=blocked:<tool>(Ns)`。子代理路径固定 `SENSE_RENDER_CONFIG={sensors:['feedback']}`、不受根 `[ENV]` 的 `optionalBudget` 裁剪，只受 `immune.behaviorCue:false` 与 `sub-sense.maxChars` 约束。提供者缺失、抛错或返回恶意 getter/Proxy 时只丢感官行，不破坏卡片其它字段。根 `[ENV]` 的 `renderScarLine`/`renderLoopLine`/`safeSignalText`/`MAX_LOOP_LINE` 原样迁入 `lib/sense-text.js`，根渲染与 0.18.0 字节一致。
 
 ### 4.5 `[HANDOFF]`（`tool-zhao`，可选）
 
@@ -340,7 +345,7 @@ note=host-injected; tokenMeter est/last (banded); not billing; omitted=unknown
 
 ## 6. 测试
 
-`npm test`（Node ≥ 20，纯离线，无第三方依赖）：`node --test --test-concurrency=4` 跑 288 项单测（含 `root.test.mjs` 3 项），再跑 `test/smoke.mjs`（`smoke PASS: zhao-shishen v0.18.0`）。
+`npm test`（Node ≥ 20，纯离线，无第三方依赖）：`node --test --test-concurrency=4` 跑 299 项单测（含 `root.test.mjs` 3 项、`subagent-sense.test.mjs` 11 项），再跑 `test/smoke.mjs`（`smoke PASS: zhao-shishen v0.19.0`）。
 
 | 测试文件 | 覆盖 |
 |---|---|
@@ -355,6 +360,7 @@ note=host-injected; tokenMeter est/last (banded); not billing; omitted=unknown
 | `immune-shell-sensor` | 0.14 真实壳失败传感器与陈旧失效（14 项）：`isError:false` + 结构化 `exitCode:1` 计失败、只有正常前台退出 0 清族、超时/信号/无退出/负退出码、`bash` 错误码、信号优先、控制/后台/提升/畸形外壳/纯字符串不武装不清除、旧式 `isError` 语义不变、成功内置修改清当前会话 shell 疤而保留非 shell、失败或缺结果的写入不触发、部分 `completed` 触发、超大 `apply_patch` 仍失效、输出与命令正文不泄露 |
 | `immune-shell-mutation` | 0.15 shell 侧修改证据（11 项）：`shellMutationOf` 正反词表（文件命令、`git` 工作区子命令、安装/卸载/更新类）、只读否决、包装器/路径限定/脚本/重定向/格式化器的欠覆盖、成功识别清全部 shell 疤而保留非 shell、未识别成功至多清自己同族、失败/控制/未完成/旧式对象不失效、陈旧刹车可被成功 shell 写解除、摘要不泄露命令与输出 |
 | `immune-behavior` | 0.16.0 行为停滞便签、0.16.1 `behaviorCue` 与 0.17.0 活动性闸门（20 项）：4 次/3 种签名阈值与逐签名计数、10 分钟窗与 16 条上限、壳结构化失败与 `isError` 计入而控制/未完成/软失败不计、进展清空与同签名恢复、`forgive` 三种范围、会话/预设/子代理隔离、`observe` 仍提示、`[ENV]` 桥接与释放、渲染与预算、`scar` 优先、异常 getter/非有限时钟、`behaviorCue:false` 只隐藏便签而疤痕照常武装拦截、热重载遮蔽与恢复、闸门静默后重新点亮 |
+| `subagent-sense` | 0.19.0 子代理只读停滞感官（11 项）：根预设默认 `'perception'`、独立免疫模块默认仍 `false`、非法值归一与 `map` 配置行；零配置根接线只让触发子代理自己的 `[ENV-SUB]` 出现 `loop=`；只读档在 `strikeThreshold:1`/`enforce` 下仍不建疤痕桶（`state.sessions.has(sub)===false`）、不武装、永不 `deny`、`zhao_scar status` 报 `tracked:false`；`false` 不观察、`true` 保留完整拦截与 `scar=blocked` 卡；每会话账本与活动性闸门独立、普通成功静默保留账本、再失败重亮、内置写/词表内壳写清空；`behaviorCue:false` 隐藏仍记录；24 次封顶 16 条且摘要只含三个整数、无命令/输出；恶意/抛错 provider 只丢感官行；真实 `applyImmune`+`applySubSense` 接线与 `dispose` 清理 |
 | `vision` | 视觉帧登记、TTL/字节/帧数上限、补帧注入 |
 | `metabolism` / `metabolism-host` | 在线预算模型与宿主适配 |
 | `lint` / `lint-freshness` / `work-state` | 写时体检、磁盘复核、预算轮转、退休债、`check=` 线索与收尾提醒 |

@@ -2,6 +2,17 @@
 
 这里只记对使用者和开发者有意义的变化：每个版本解决什么真实问题、改了什么、边界在哪。更细的字段说明见 `README.md` 与 `docs/DETAIL.md`。
 
+## 0.19.0 — 每个子代理自己的只读停滞感官
+
+- **解决的问题**：只读 `loop=stall(...)` 此前只在主会话的 `[ENV]` 出现。大量执行命令的子代理只看到 `[ENV-SUB]` 的 `fb=`，而真实 DSH 对前台 shell 非 0 退出报告 `isError:false`，既不计入 `toolErr`，也不会触发子代理自己的 `loop=`。子代理可能在同一障碍上换参数、换命令连败很多步，自己的卡片却没有任何跨签名停滞线索。
+- **设计取向**：借鉴“把加速/感知放进每个执行核、共享同一运行时语义”的原则，把主会话已有的只读停滞便签扩展到每个子代理会话核；不移植任何外部系统代码、数据或性能主张，也不把主代理的封禁权、全局视野或收尾身份复制给子代理。
+- **默认行为（识神根入口）**：`immune.includeSubagents` 默认由 `false` 改为 `'perception'`。免疫只在 `tools/result` 观察路径放行只读子代理；对计入失败只写该子代理自己的内容无关行为账本 `{at,key}`（每会话至多 16 条、10 分钟窗），返回 `{kind:'recorded',perceptionOnly:true}`，**不创建疤痕桶（连空 Map 都不分配）、不武装、不设冷却、永不拦截**。`checkBeforeTool` 与 `zhao_scar` 不传观察标记，因此只读子代理永远不会因本功能被 `tools/pre-execute` 拒绝；`zhao_scar status/forgive` 对它仍报 `tracked:false`。独立加载 `zhao-immune` 模块的默认仍是 `false`。
+- **子代理看到什么**：`lib/sub-sense.js` 在 `[ENV-SUB]` 的 `fb=` 行之后读取该会话私有的只读桥；默认只读档只能多一行与 `[ENV]` 同格式的 `loop=stall(fails=N,distinct=M,span=Km)`，不出现 `scar=`。`lib/sense-text.js` 从 `env-context.js` 抽出纯格式器供根与子代理共用，根 `[ENV]` 渲染不变。子代理路径固定 `feedback` 传感器、不受根 `[ENV]` 的 `optionalBudget` 裁剪，只受 `immune.behaviorCue:false` 与 `sub-sense` 自身 `maxChars` 约束；恶意或抛错的感官提供者只丢感官行，不破坏卡片其余内容。
+- **三档语义**：`false` 完全不观察子代理；`'perception'`（根预设默认）只读行为账本、只显示私有 `loop=`；`true` 保留原有完整免疫，子代理可武装、可被拦截，卡上也可同时出现 `scar=blocked:<tool>(Ns)`。程序式显式传入 `includeSubagents: undefined` 会覆盖根默认并按归一为 `false`（`map` 会如实显示）；非法值同样归一为 `false`。
+- **沿用且逐会话独立**：4 次计入失败 / 至少 3 种签名 / 10 分钟窗；只在刚计入失败后显示（活动性闸门），任何其它被跟踪结果先静默并保留账本，下一次计入失败按窗口重新评估；同签名成功只删该键事件；成功的内置写或词表内 shell 写清空该会话全部行为事件；`behaviorCue:false` 隐藏显示但仍记录。主会话 `[ENV]`、兄弟子代理、其他预设都看不到这份账本；不读命令、参数正文、输出或报错文本，不向后代/根上报谁的账本。
+- **边界与已知取舍**：热重载时若旧实例是显式 `includeSubagents:true` 且尚未注销，而新 `'perception'` 实例还没为该子代理记录任何失败，按会话桥仍可能短暂显示/执行旧实例的 `scar=` 与拦截；旧实例注销后消失，干净重载或单实例不出现。`published` 按会话持有桥 disposer，依赖宿主 `session/disposed` 与插件 `dispose` 清理；未做长跑堆结论。只读档的停滞历史不能通过 `zhao_scar forgive` 清除，靠成功写或窗口到期；本功能不改变 `[WORK]`、`verify`、`[HANDOFF]`、`zhao_check`，也不保证子代理一定会采信提示。
+- **测试**：新增 `test/subagent-sense.test.mjs` 11 项，覆盖根预设默认与独立模块默认、零配置根接线只给触发子代理自己的卡、只读档无疤痕桶/不武装/不拦截、`false`/`true` 档、跨会话隔离、活动性闸门与进展清空、`behaviorCue:false`、内容无关 16 条上限、恶意 provider 容错及真实器官 `apply`/`dispose` 接线。全量 **299/299** 离线单测 + `smoke PASS: zhao-shishen v0.19.0` 通过。没有任何真实模型对照或效果数据，不宣称能减少绕圈或提升成功率。
+
 ## 0.18.0 — pwsh 末端管道识别：给常见的测试输出管道补上验证证据
 
 - **单一零配置根入口（两包责任彻底分开）**：识神对外只导出 `"."`（`lib/root.js`），根入口内部装配六个器官、自己拥有全部默认参数（含 WORK/META 的 `includeSubagents: perception` 与空 `presets` 跟随挂载模式），并通过 DSH `skills.register` 自己把 `zhao-playbook` 注册到当前预设层。旧六个子路径与 `./playbook` 不再是公开导出。元神预设只剩一行无 `config` 的 `@dsm93721/dsh-zhao-shishen` 挂载，不再点名器官、不传阈值、不扫描 profile 或解析识神包找技能目录。新增 `test/root.test.mjs` 3 项；全量改为 **288/288** 离线单测 + smoke。

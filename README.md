@@ -2,9 +2,9 @@
 
 > 给 DeepSeek Harness 里的 AI 助手一副仪表盘和六件小工具：该算的算、该记的记、该拦的拦一下；多个子代理并行时，还能在同一棵树上留一张看得清进退的交接单。
 
-`@dsm93721/dsh-zhao-shishen` · **v0.18.0** · MIT · 需要 Node.js ≥ 20 和 DeepSeek Harness `^0.4.0-rc.2`
+`@dsm93721/dsh-zhao-shishen` · **v0.19.0** · MIT · 需要 Node.js ≥ 20 和 DeepSeek Harness `^0.4.0-rc.2`
 
-**English (plain):** Shishen is a helper plugin for an AI assistant running on DeepSeek Harness (DSH). It adds a small dashboard the model sees on every step — what it just changed, what was verified, what failed, which notes it pinned — plus six tools: deterministic checks, short-lived image recall, a reflection card, pinned claims, a shared handoff board for one subagent tree (independent-first by default), and a "don't retry the same failing call" brake. The brake also listens to real shell exit codes, and a read-only `loop=stall(...)` cue appears when failures keep changing shape without progress. Everything lives in session memory; nothing is written across sessions. It does nothing on its own: it is mounted by the companion "Yuanshen" (元神) mode from [`@dsm93721/dsh-zhao-agent`](https://github.com/DSM93721/dsh-zhao-agent).
+**English (plain):** Shishen is a helper plugin for an AI assistant running on DeepSeek Harness (DSH). It adds a small dashboard the model sees on every step — what it just changed, what was verified, what failed, which notes it pinned — plus six tools: deterministic checks, short-lived image recall, a reflection card, pinned claims, a shared handoff board for one subagent tree (independent-first by default), and a "don't retry the same failing call" brake. The brake also listens to real shell exit codes, and a read-only `loop=stall(...)` cue appears when failures keep changing shape without progress. Since 0.19.0, each subagent also gets its own private read-only `loop=stall(...)` cue in `[ENV-SUB]`; this observation never creates scars or blocks a subagent call. Everything lives in session memory; nothing is written across sessions. It does nothing on its own: it is mounted by the companion "Yuanshen" (元神) mode from [`@dsm93721/dsh-zhao-agent`](https://github.com/DSM93721/dsh-zhao-agent).
 
 ## 它解决什么问题
 
@@ -36,7 +36,7 @@
 | `[ANCHOR]` | 只有模型主动登记过结论 | 它自己钉过的关键结论：原文、出自哪里、推断还是未知、有没有被推翻、还有多久过期 |
 | `[HANDOFF]` | 对你可见的看板上有人贴过交接单 | 树内成员自己报的进度：谁在做、谁做完了、谁卡住了、谁失败了；只报不查。默认独立先行：主代理看到全部，子代理只看到自己的回执与主代理的回执；最多显示 6 条，闲置 60 分钟过期 |
 | `[META]` | 用量观察足够时 | 下一步大概会烧多少上下文的区间估计。只看不拦，不代表真实计费 |
-| `[ENV-SUB]` | 只有子代理看得到 | 子代理自己的环境摘要，不含主会话的全局信息 |
+| `[ENV-SUB]` | 只有子代理看得到 | 子代理自己的环境摘要，不含主会话的全局信息；0.19.0 起默认还可能包含它自己的只读 `loop=stall(...)`（私有账本，不建疤痕、不拦截） |
 | `[zhao finish check]` | 准备收尾但还挂着失败/问题时 | 一句软提醒：“还有没清的事”。每轮最多提醒两次，不强迫 |
 
 一段真实的 `[WORK]` 大概长这样（示意，实际字段更少或更多取决于动作）：
@@ -50,7 +50,7 @@
 
 这里最值钱的一条规矩是：**`lint` 通过抹不掉 `test` 的失败**。卡片仍然会写着 `verify=fail(test)`，报错尾巴也还在，直到原来那条测试命令重新跑过并通过。改了代码没重跑，旧结果会变成 `stale`（已过期），不会再冒充新鲜证据。
 
-### 从 0.13 到 0.18：刹车更懂真实失败，验证识别更懂真实命令
+### 从 0.13 到 0.19：刹车更懂真实失败，验证与停滞感官更懂真实工作核
 
 这几版没有加新工具，只把已有的传感器做准。对使用者可见的变化：
 
@@ -59,6 +59,7 @@
 - **改过代码后，不再被旧壳疤拦住（0.14.0 / 0.15.0）**：观察到一次成功的内置文件修改（`write`/`edit`/`apply_patch` 等），会清掉这次调用自己的同参疤痕，并让当前会话旧的 `pwsh`/`bash` 疤痕全部失效——其他非 shell 疤痕保留。一次成功的 shell 写命令也一样：只要开头命令词命中固定小词表（如 `Set-Content`、`Remove-Item`、`cp`、`mkdir`、`git apply/checkout/restore`、`npm install`、`pip install`），且不是 `--dry-run`/`--check`/`--list` 这类只读预览，就认为工作区条件可能已变。它只可能多清 shell 疤痕，不会多拦；重定向、`sed -i`、格式化器、脚本、构建命令不在词表内，属于已知欠覆盖。
 - **只读的行为停滞便签 `loop=stall(...)`（0.16.0 / 0.16.1 / 0.17.0）**：刹车只管“同一签名重复失败”；如果模型反复换参数、换命令、换工具，每个签名各失败一次，以前什么提示都没有。现在同一会话 10 分钟内累计至少 4 次计入失败、来自至少 3 种不同签名、且期间没有成功的内置写或词表内 shell 写时，`[ENV]` 才可能出现一行 `loop=stall(fails=4,distinct=3,span=5m)`。它只含三个整数，不含工具名、命令、参数、错误码或输出正文；不创建疤痕、不参与拦截。0.17.0 起它只在“最近一次被观察到的工具结果仍是计入失败”时亮：下一个普通结果或成功会先让它退场，账本保留，再失败且条件仍满足时重新点亮。把 `zhao-immune` 的 `behaviorCue` 设为 `false` 只隐藏这行提示，失败记账、疤痕和拦截全部不变，便于做对照。
 - **`pwsh` 末端管道里的验证证据（0.18.0）**：以前 `[WORK]` 的 `verify=` 只认最后一个顶层段里的命令；真实会话里常见的 `npm test 2>&1 | Select-Object -Last 25 | Out-String -Width 260` 认不出来，于是一直停在 `verify=unknown`。现在 `pwsh` 整条命令以一个管道结尾、被选中的 runner 是管道第一段且是唯一可识别的 runner、后面每一级都在很窄的白名单里（`Select-Object -Last N`、`Select-String -Pattern <字面量>` 可选 `-Context a,b`、`Out-String` 的空参数/`-Stream`/`-NoNewline`/`-Width N`、简单的 `ForEach-Object`/`Where-Object` 属性或无参方法链），并且结果带结构化前台退出码时，仍把那个 runner 记为验证证据。智能引号、引号或行注释之外的块注释、可执行子表达式和复杂花括号、`-First`/`-Index` 等提前截断、尾随语句、赋值、`&&`/`||`/后台前缀、bash 管道、here-string 一律不认。它只扩大“哪些命令算证据”，不改变判分：`verify=pass(test)` 仍只说明那条命令退出码是 0。
+- **每个子代理自己的只读停滞感官（0.19.0）**：此前 `loop=stall(...)` 只在主会话的 `[ENV]` 出现；真正大量执行命令的子代理只有 `[ENV-SUB]` 的 `fb=`，而真实 shell 非零退出又不计入 `toolErr`。0.19.0 起识神根入口默认让免疫以 `includeSubagents: 'perception'` 只读观察子代理：同一会话 10 分钟内至少 4 次计入失败、来自至少 3 种签名且没有成功写时，该子代理在**自己的** `[ENV-SUB]` 看到同一格式的 `loop=stall(fails=4,distinct=3,span=2m)`。它只写该会话的内容无关行为账本（时间戳 + 签名键，每会话至多 16 条），**不建疤痕、不武装、不封锁任何子代理调用、永不拦截**；主会话和兄弟子代理看不到这份账本，`zhao_scar status/forgive` 对这类子代理仍报 `tracked:false`。活动性闸门、同签名成功恢复、成功内置写或词表内 shell 写清空历史、`behaviorCue:false` 隐藏（事件仍记录）都与根一致且逐会话独立。`includeSubagents:false` 完全不观察；`true` 才给子代理原有的完整可拦截免疫。子代理自行渲染的这条感官只受 `behaviorCue:false` 与 `sub-sense.maxChars` 约束，不占根 `[ENV]` 的 `optionalBudget`。这只是只读提示，没有效果数据证明它能减少绕圈或提升成功率。
 
 这些变化都不新增后台任务、不写盘、不联网，也不替模型判断任务是否完成；更细的规则、白名单和已知残余见 [`docs/DETAIL.md`](docs/DETAIL.md) 与 [`CHANGELOG.md`](CHANGELOG.md)。
 
@@ -116,9 +117,9 @@
 
 不需要你配置，也不经过元神包转接。元神预设只用一行零配置把识神根入口挂进该预设作用域；根入口在内部装配全部器官和默认值，再由各器官通过 DeepSeek Harness 的标准扩展点自己把反馈送进会话：模型主动调用的工具走 `ctx.tools.register`（`zhao_check`、`zhao_watch`、`zhao_mirror`、`zhao_claims`、`zhao_handoff`，免疫另注册 `zhao_scar`）；自动卡片走 `systemPrompt.context`（`[ENV]`、`[WORK]`、`[META]`、`[ENV-SUB]` 是必需上下文，`[ANCHOR]`、`[HANDOFF]` 可选，没有内容就不出现；它们是每步由 DSH 重新读取的运行时上下文，不是聊天记录里的用户或助手消息）；工具结果与会话事件经 `tools/result`、`session/event`、`agent/turn-stopping` 只读观察更新内存状态；免疫刹车挂在 `tools/pre-execute`；视觉补帧与收尾提醒分别经 `agent.inject`、`agent.steer` 作为通知进入会话流；`zhao-playbook` 通过 DSH `skills.register` 注册到当前预设层，不扫描任何外部目录。
 
-这些反馈只在被装配的「元神」会话里生效，不会跑到你的其他预设里去。子代理拿到自己的感官卡，但不继承主会话的全局态势，也不会被免疫刹车拦住；并行时它们和主代理共享同一块按树隔离的 `[HANDOFF]` 交接单板。
+这些反馈只在被装配的「元神」会话里生效，不会跑到你的其他预设里去。子代理拿到自己的感官卡（0.19.0 起默认还包含它自己的只读 `loop=`），但不继承主会话的全局态势，也不会被免疫刹车拦住（显式 `immune.includeSubagents:true` 才把子代理纳入完整可拦截免疫）；并行时它们和主代理共享同一块按树隔离的 `[HANDOFF]` 交接单板。
 
-这些默认值全部属于识神自己，不来自元神配置。识神根入口自己的可选配置（属于识神自己的 API，不是两包之间的接口；不写就是完整的调优默认值）可在 `tools.handoff` 下调整交接单的 `visibility`（默认 `independent`，可设 `all`）、`ttlMs`、`maxReceipts`、`maxPerOwner`、`maxBoards`、`maxRenderEntries`、`maxChars`；`immune.behaviorCue`（默认 `true`）设为 `false` 时只隐藏 `loop=` 便签，其余行为不变。
+这些默认值全部属于识神自己，不来自元神配置。识神根入口自己的可选配置（属于识神自己的 API，不是两包之间的接口；不写就是完整的调优默认值）可在 `tools.handoff` 下调整交接单的 `visibility`（默认 `independent`，可设 `all`）、`ttlMs`、`maxReceipts`、`maxPerOwner`、`maxBoards`、`maxRenderEntries`、`maxChars`；`immune.behaviorCue`（默认 `true`）设为 `false` 时只隐藏根与子代理的 `loop=` 便签（事件仍记录），其余行为不变；`immune.includeSubagents` 默认 `'perception'`（子代理只读停滞感官，无疤痕、不可拦），设为 `false` 完全不观察子代理，设为 `true` 才给子代理完整可拦截免疫。
 
 ## 安装
 
@@ -146,9 +147,9 @@ git clone https://github.com/DSM93721/dsh-zhao-shishen.git
 
 ## 现在的成色（实话）
 
-- 版本 **0.18.0**。`npm test` 跑 **288 项离线单测**（含新增 `root.test.mjs` 3 项，验证单一根入口聚合、技能登记、释放与无技能服务降级）**+ 一个静态/行为冒烟测试**，全部通过。覆盖自动卡片与六个工具的主要语义、边界条件、失败归属、防假通过；交接单的树内共享、跨树隔离、独立先行视野、命名空间与配额、合并更新、隐藏信息脱敏、宿主生命周期标注；免疫的保守壳命令族签名、真实壳失败传感器、陈旧失效与 shell 侧失效、只读行为停滞便签及其活动性闸门；以及 `pwsh` 末端管道验证证据的正反矩阵。测试不需要安装 DSH，也不联网。
+- 版本 **0.19.0**。`npm test` 跑 **299 项离线单测**（含新增 `subagent-sense.test.mjs` 11 项：零配置根接线只给触发子代理自己的卡、只读档不建疤痕桶/不武装/不拦截、`false`/`true` 档、逐会话隔离与活动性闸门、恶意 provider 容错等）**+ 一个静态/行为冒烟测试**，全部通过。覆盖自动卡片与六个工具的主要语义、边界条件、失败归属、防假通过；交接单的树内共享、跨树隔离、独立先行视野、命名空间与配额、合并更新、隐藏信息脱敏、宿主生命周期标注；免疫的保守壳命令族签名、真实壳失败传感器、陈旧失效与 shell 侧失效、只读行为停滞便签及其活动性闸门；以及 `pwsh` 末端管道验证证据的正反矩阵、0.19.0 子代理私有只读停滞感官。测试不需要安装 DSH，也不联网。
 - **测试是离线单测、内存桩与静态/行为冒烟。** 真实挂载后的效果仍以新会话里实际出现的卡片与工具结果为准；不同 DSH 版本的结果形状、事件送达时机可能变化，识神对可选服务与未知形状采取降级或忽略，而不是保证在所有版本上全部传感器都灵敏。
-- **还没有效果数字。** 没有真实模型的对照实验证明免疫刹车、行为停滞便签、交接单或管线识别能减少无效试错、节省 token 或提升成功率。`verify=pass` 只说明“被识别命令退出 0”；`loop=stall` 的 4 次 / 3 种签名 / 10 分钟是工程判断；交接单默认 `independent` 是依据独立作业原则做的设计选择，都不是已被实验证明最优。
+- **还没有效果数字。** 没有真实模型的对照实验证明免疫刹车、行为停滞便签、交接单或管线识别能减少无效试错、节省 token 或提升成功率。`verify=pass` 只说明“被识别命令退出 0”；`loop=stall`（包括 0.19.0 子代理自己的只读便签）的 4 次 / 3 种签名 / 10 分钟是工程判断；交接单默认 `independent` 是依据独立作业原则做的设计选择，都不是已被实验证明最优。
 - 这个包的大量工作花在“别报假喜讯、别记假债”上：例如把 `go test -run '^$'`、`mvn -DskipTests`、`gradle test -x test` 这类根本没跑测试的空跑排除出验证证据；把 `prettier --write` 这种只是改写文件的命令排除出检查通过；把合法 ESM 的 `.js` 不再误报成语法错；对 `pwsh` 管道只采信封闭白名单里、实测合法且带结构化退出码的形态，其余宁可继续 unknown。设计上刻意不做跨会话记忆、向量库、自动改写正文、扫描用户内容下结论或把提示变成硬门禁。
 
 ## 细节文档
