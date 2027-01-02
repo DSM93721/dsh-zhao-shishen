@@ -190,7 +190,7 @@ const RECOGNISED = [
   ['markdownlint .', 'lint', 'markdownlint'],
   ['ktlint', 'lint', 'ktlint'],
   ['git diff --check', 'check', 'git'],
-  // Red-team round 1 regressions that must stay real evidence.
+  // Adversarial round 1 regressions that must stay real evidence.
   ['go test -count=1 ./...', 'test', 'go'],
   ['go test -run TestReal -count=1 ./...', 'test', 'go'],
   ["go test -skip 'a+' ./...", 'test', 'go'],
@@ -218,7 +218,7 @@ const RECOGNISED = [
   ['bun vitest run', 'test', 'vitest'],
   ['bun mocha', 'test', 'mocha'],
   ['jest --listTests=false', 'test', 'jest'],
-  // Red-team S5 regressions that must stay real evidence.
+  // Adversarial S5 regressions that must stay real evidence.
   ["go test -skip '^$' ./...", 'test', 'go'],
   ["go test -skip '\\A\\z' ./...", 'test', 'go'],
   ["go test -skip '^a*$' ./...", 'test', 'go'],
@@ -273,7 +273,7 @@ const NO_OPS = [
   'tsc --noEmit --version', 'tsc -v', './node_modules/.bin/tsc -v', './node_modules/.bin/jest -v', './node_modules/.bin/eslint -v',
   'eslint --print-config x', 'eslint -v', 'vitest --version', 'npm run lint -- --help',
   'npx jest --clearCache', 'pytest --cache-show', 'python -m pytest --version',
-  // Red-team round 1: High/Medium findings must be ignored, not evidence.
+  // Adversarial round 1: High/Medium findings must be ignored, not evidence.
   "go test -skip '.*$' ./...", "go test -skip '$' ./...", "go test -skip '.+$' ./...", "go test -skip '\\z' ./...",
   "go test -skip 'a*' ./...", "go test -skip '(?i).*' ./...", "go test -skip '\\s*' ./...", "go test -skip '(?s).' ./...",
   "go test -skip '[^]*' ./...", 'go test -count=0 ./...', 'go test -count 0 ./...', 'go test --count=0 ./...',
@@ -298,7 +298,7 @@ const NO_OPS = [
   'make test -n', 'make test -q', 'make test -t', 'just test -n',
   'vitest bench', 'npx vitest bench', 'vitest typecheck', 'jest --init', 'jest --listTests=true',
   'phpunit --list-groups', 'gradle test --continuous', 'gradle test -t', 'cargo run test',
-  // Red-team S5: H4/H5/H6/M7/M8 and small residuals must be ignored.
+  // Adversarial S5: H4/H5/H6/M7/M8 and small residuals must be ignored.
   "go test -run='^$' ./...", 'go test -run="^$" ./...', "go test --run='^$' ./...", "go test -skip='.*' ./...",
   'go test -skip=".*" ./...', "go test -skip='.*$' ./...", 'go test -count="0" ./...', "go test -count='0' ./...",
   "go test -run=TestReal -run='^$' ./...", 'go test -count=1 -count="0" ./...',

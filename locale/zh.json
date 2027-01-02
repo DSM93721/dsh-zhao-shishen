@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "照 · 识神",
-    "description": "照 · 识神（v0.12.0）：给「元神」模式里的 AI 助手一副仪表盘和六件小工具。每一步自动提示它刚改过什么、测试或检查过没有、在哪失败过、哪些结论是自己钉下的；还提供 zhao_check（20 项确定性计算与核验）、zhao_watch（五分钟内的看图记忆）、zhao_mirror（一次不留痕的反观）、zhao_claims（主张看板）、zhao_handoff（供同一子代理树共享的自报交接单：默认主代理看全树、成员只看自己和树根；支持合并更新、写集重叠提示与成员运行结束标注）和 zhao_scar（同参数重复失败的刹车）。所有状态只在当前会话内存，不跨会话、不写凭据、不改默认模型或权限。本包不声明预设，由 @dsm93721/dsh-zhao-agent 声明的元神模式作为子插件装入后才生效。",
+    "description": "照 · 识神（v0.18.0）：给「元神」模式的 AI 助手一副仪表盘和六件小工具：自动提示改过什么、验证/检查过没有、在哪失败、钉下哪些结论；zhao_check（20 项确定性核验）、zhao_watch（看图记忆）、zhao_mirror（不留痕反观）、zhao_claims（主张看板）、zhao_handoff（子代理交接单）、zhao_scar（重复失败刹车：同参/保守壳族；isError 或结构化非 0 退出/超时/信号；成功写入清旧壳疤；behaviorCue:false 只隐藏 loop）；[ENV] 只读 loop=stall（10 分钟 4 次/3 签名/无进展，仅计入失败后亮，不拦截）。0.18.0：[WORK] verify 识别新增 pwsh 末端管道中的验证内核（Select-Object -Last、Select-String、Out-String、简单 ForEach/Where），只采信结构化退出码；-First、尾随语句、bash 管道仍不认。状态仅会话内存，不持久化、不写凭据、不改模型/权限；本包对外只提供零配置根入口：元神预设一行挂载，内部器官、默认值与手册登记均由识神自行装配。",
     "detail": "docs/PREVIEW.zh.md"
   }
 }

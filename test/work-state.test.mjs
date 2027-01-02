@@ -172,7 +172,8 @@ test('verify-command detection is conservative and covers common runners', () =>
   assert.equal(label('python3.11 -m pytest'), 'test');
   assert.equal(label('py -3.11 -m unittest'), 'test');
   assert.equal(label('just test'), 'test');
-  assert.equal(label('cd workspace && uv run pytest'), 'test');
+  // 0.18.0: conditional prefixes are rejected by legacy too.
+  assert.equal(label('cd workspace && uv run pytest'), undefined);
   assert.equal(label('echo ok | npm test'), 'test');
   // Redirections are not background separators; pwsh treats backslash as a
   // path character and escapes with backticks, unlike bash.

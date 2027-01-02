@@ -17,46 +17,38 @@ const manifest = JSON.parse(read('package.json'));
 const patch = read('cordis.patch.yml');
 
 assert.equal(manifest.name, '@dsm93721/dsh-zhao-shishen');
-assert.equal(manifest.version, '0.12.0');
+assert.equal(manifest.version, '0.18.0');
 assert.equal(manifest.dsh?.bundle?.patch, './cordis.patch.yml');
 assert.equal(manifest.dependencies, undefined);
 for (const entry of ['cordis.patch.yml', 'lib', 'skills', 'locale/*.json', 'docs', 'icon.svg', 'CHANGELOG.md']) assert.ok(manifest.files.includes(entry), `files must include ${entry}`);
 assert.equal(manifest.exports['./icon'], './icon.svg');
 assert.equal(manifest.exports['./locale/*.json'], './locale/*.json');
 assert.equal(manifest.exports['./package.json'], './package.json');
+assert.equal(manifest.exports['.'], './lib/root.js');
 assert.equal(manifest.exports['./identity'], undefined, 'no Yuanshen-reading identity export');
-assert.equal(manifest.exports['./playbook'], './skills/zhao-playbook/SKILL.md');
 assert.ok(!manifest.files.includes('persona.md'), '识神 package does not own the persona');
 
-// 识神 package registers no global/bundle-level rows. Its six modules are
-// imported as children of the 元神 mode declared by the 元神 package.
+// 识神 package registers no global/bundle-level rows. A host preset mounts its
+// single root entry; every organ is assembled inside that one plugin.
 const yamlBody = patch.split(/\r?\n/).filter((line) => !line.trim().startsWith('#')).join('\n').trim();
 assert.equal(yamlBody, '[]', 'cordis.patch.yml must be an empty patch so nothing loads globally');
 assert.doesNotMatch(patch, /^-\s+(insert|id:)/m);
 
-const toolEntries = {
-  'tool-zhao': './lib/index.js',
-  'zhao-env-context': './lib/env-context.js',
-  'zhao-work-state': './lib/work-state.js',
-  'zhao-metabolism': './lib/metabolism-host.js',
-  'zhao-immune': './lib/immune.js',
-  'zhao-sub-sense': './lib/sub-sense.js',
-};
-for (const [id, entry] of Object.entries(toolEntries)) {
-assert.equal(manifest.exports[`./${id}`], entry);
-  assert.ok(fs.existsSync(require.resolve(`@dsm93721/dsh-zhao-shishen/${id}`, { paths: [pkgDir] })), `${id} must resolve`);
+for (const id of ['tool-zhao', 'zhao-env-context', 'zhao-work-state', 'zhao-metabolism', 'zhao-immune', 'zhao-sub-sense', 'playbook']) {
+  assert.equal(manifest.exports[`./${id}`], undefined, `internal ${id} must not be a public subpath`);
 }
+assert.ok(fs.existsSync(require.resolve('@dsm93721/dsh-zhao-shishen', { paths: [pkgDir] })), 'the single root entry must resolve');
 // Shishen runs independently: none of its entrypoints may read the Yuanshen
 // package or require its identity contract before registering.
-for (const file of ['lib/index.js', 'lib/env-context.js', 'lib/work-state.js', 'lib/metabolism-host.js', 'lib/immune.js']) {
+for (const file of ['lib/root.js', 'lib/index.js', 'lib/env-context.js', 'lib/work-state.js', 'lib/metabolism-host.js', 'lib/immune.js']) {
   const text = read(file);
   assert.doesNotMatch(text, /identity\.js|assertYuanshenIdentity|ZHAO_IDENTITY_INVALID|yuanshen\.json|@dsm93721\/dsh-zhao-agent/, `${file} must not read the Yuanshen package`);
 }
 // The tool plugin carries no mode identity: no hardcoded preset id anywhere in
-// the runtime. The host mode passes its id explicitly in its preset config.
-for (const file of ['lib/index.js', 'lib/preset.js', 'lib/mirror.js', 'lib/env-context.js', 'lib/work-state.js', 'lib/metabolism-host.js', 'lib/immune.js', 'lib/sub-sense.js', 'lib/vision.js']) {
+// the runtime. Empty preset filters follow whichever mode mounts the root.
+for (const file of ['lib/root.js', 'lib/index.js', 'lib/preset.js', 'lib/mirror.js', 'lib/env-context.js', 'lib/work-state.js', 'lib/metabolism-host.js', 'lib/immune.js', 'lib/sub-sense.js', 'lib/vision.js']) {
   const text = read(file);
-  assert.doesNotMatch(text, /zhao-shishen|zhao-yuanshen/, `${file} must not hardcode a mode id`);
+  assert.doesNotMatch(text, /zhao-yuanshen/, `${file} must not hardcode the Yuanshen mode id`);
 }
 const skill = read('skills/zhao-playbook/SKILL.md');
 assert.match(skill, /^---\nname: zhao-playbook\ndescription: .+\n---\n/);
@@ -73,7 +65,7 @@ for (const [locale, expectedTitle] of [['en', 'Zhao · Shishen'], ['zh', '照 ·
   assert.ok(meta.description.length > 100);
   assert.ok(meta.description.length <= 900, `${locale} description must stay a short plain-language introduction`);
   assert.match(meta.description, /zhao_check/);
-  assert.match(meta.description, /0\.12\.0/);
+assert.match(meta.description, /0\.18\.0/);
   assert.doesNotMatch(meta.description, /zhao-shishen/);
   assert.match(meta.description, /元神/);
   assert.doesNotMatch(meta.description, /未央|weiyang/i);
@@ -85,14 +77,18 @@ for (const [locale, expectedTitle] of [['en', 'Zhao · Shishen'], ['zh', '照 ·
 
 // Human-facing introduction: plain language, complete tool list, no unresolved placeholders.
 const readme = read('README.md');
-assert.match(readme, /v0\.12\.0/);
+assert.match(readme, /v0\.18\.0/);
 for (const tool of ['zhao_check', 'zhao_watch', 'zhao_mirror', 'zhao_claims', 'zhao_handoff', 'zhao_scar']) assert.match(readme, new RegExp(tool));
 for (const card of ['[ENV]', '[WORK]', '[ANCHOR]', '[META]', '[HANDOFF]']) assert.ok(readme.includes(card), `README must explain ${card}`);
-assert.match(readme, /只装识神不会发生任何事/);
+assert.match(readme, /只安装识神不会自动出现任何模式/);
 assert.doesNotMatch(readme, /\b(?:TODO|TBD|FIXME)\b/);
 const detail = read('docs/DETAIL.md');
-assert.match(detail, /215/);
-assert.match(detail, /v0\.12\.0/);
+assert.match(detail, /288/);
+assert.match(detail, /verify-pipeline/);
+assert.match(detail, /immune-family/);
+assert.match(detail, /immune-shell-sensor/);
+assert.match(detail, /immune-shell-mutation/);
+assert.match(detail, /v0\.18\.0/);
 
 // Public-release hygiene: shipped text must not contain developer-local absolute paths,
 // internal workspace/research references, or real-looking credentials.
@@ -119,7 +115,7 @@ assert.match(preview, /<svg[^>]*width="640"[^>]*height="360"[^>]*viewBox="0 0 64
 for (const [label, image] of [['icon', icon], ['preview', preview]]) assert.doesNotMatch(image, /<(script|style|text|image|foreignObject)\b/i, `${label} must be self-contained`);
 
 // No Weiyang calls or references in runtime modules.
-for (const file of ['lib/index.js', 'lib/mirror.js', 'lib/preset.js', 'lib/immune.js', 'lib/env-context.js', 'lib/work-state.js', 'lib/vision.js', 'lib/metabolism-host.js']) {
+for (const file of ['lib/root.js', 'lib/index.js', 'lib/mirror.js', 'lib/preset.js', 'lib/immune.js', 'lib/env-context.js', 'lib/work-state.js', 'lib/vision.js', 'lib/metabolism-host.js']) {
   const text = read(file);
   assert.doesNotMatch(text, /weiyang|未央/i, `${file} must not reference old names`);
 }
@@ -165,4 +161,4 @@ dispose();
 assert.equal(registered.length, 0);
 dispose();
 
-console.log('smoke PASS: zhao-shishen v0.12.0 empty patch (no global rows), six independent module exports (no Yuanshen read), no hardcoded mode id, zhao-playbook skill, five tool registrations + check/mirror/watch/claims/handoff basics, metadata/artwork');
+console.log('smoke PASS: zhao-shishen v0.18.0 empty patch (no global rows), one zero-config root entry (no Yuanshen read), no hardcoded mode id, self-registered zhao-playbook runtime skill, five tool registrations + check/mirror/watch/claims/handoff basics, metadata/artwork');

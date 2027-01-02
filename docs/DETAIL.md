@@ -1,4 +1,4 @@
-# 照 · 识神 DETAIL（v0.12.0）
+# 照 · 识神 DETAIL（v0.18.0）
 
 公开仓库：<https://github.com/DSM93721/dsh-zhao-shishen>（MIT）。姊妹主包（元神）：<https://github.com/DSM93721/dsh-zhao-agent>。
 
@@ -6,11 +6,11 @@
 
 ## 1. 定位
 
-- `@dsm93721/dsh-zhao-shishen@0.12.0` 是**元神模式里的工具与自动感知插件包**，不是独立预设，也不是另一个人格。
-- “元神”模式（id `zhao-yuanshen`）由 `@dsm93721/dsh-zhao-agent` 声明并装配；本包只提供六个可替换的子模块 + 一份操作手册，由元神模式按自己的预设配置作为子插件装入。
-- `cordis.patch.yml` 是**空补丁**（`[]`）：本包不声明预设、不注册任何 Profile 全局行、不自行激活。只装本包不会出现任何工具或卡片。
-- 运行时**不读取**元神包（`yuanshen.json`、`persona.md` 或任何契约哈希），不做身份校验，也不导出 `./identity`；六个模块的 `apply` 注册前没有身份闸门。元神身份只属于元神包自己。
-- 各模块默认 `presets: []`，表示“跟随我被装配进去的那个模式”；显式配置非空 `presets` 时按原语义过滤。识神代码不含也不硬编码任何模式 id；`zhao-yuanshen` 这个 id 只出现在元神包的预设配置里。
+- `@dsm93721/dsh-zhao-shishen@0.18.0` 是**元神模式里的工具与自动感知插件包**，不是独立预设，也不是另一个人格。
+- “元神”模式（id `zhao-yuanshen`）由 `@dsm93721/dsh-zhao-agent` 声明；它只在自己的预设里用一行零配置挂载本包唯一对外入口 `@dsm93721/dsh-zhao-shishen`。识神根入口（`lib/root.js`）在内部装配六个器官 + 自己注册一份操作手册，所有默认参数、卡片、免疫规则和技能登记都归识神自己；元神不点名器官、不传配置、不扫描技能目录。
+- `cordis.patch.yml` 是**空补丁**（`[]`）：本包不声明预设、不注册任何 Profile 全局行、不自行激活。只安装识神不会自动出现任何模式；必须由某个预设（当前是「元神」）挂载根入口，器官才在该预设作用域内生效。
+- 运行时**不读取**元神包（`yuanshen.json`、`persona.md` 或任何契约哈希），不做身份校验，也不导出 `./identity`；根入口和六个内部器官的注册前都没有身份闸门。元神身份只属于元神包自己。对外 `exports` 只有根入口和 locale/icon/package.json 资产；旧六个子路径与 `./playbook` 不再是公开导出。
+- 各器官默认 `presets: []`，根入口不额外传 id，表示“跟随我被装配进去的那个模式”；模块自身仍保留显式非空 `presets` 的过滤能力。识神运行时不含也不硬编码任何模式 id；`zhao-yuanshen` 只出现在元神包的预设声明里。
 
 ## 2. 模块与装配
 
@@ -18,14 +18,14 @@
 preset zhao-yuanshen（元神模式，声明于 @dsm93721/dsh-zhao-agent）
 ├── persona（静态本体文；动态上下文 includeRuntimeContext: true）
 ├── DSH 原生能力
-└── @dsm93721/dsh-zhao-shishen
-    ├── ./tool-zhao         → lib/index.js         zhao_check / zhao_watch / zhao_mirror / zhao_claims / zhao_handoff（+ 可选 [ANCHOR]、[HANDOFF]）
-    ├── ./zhao-env-context  → lib/env-context.js   [ENV]
-    ├── ./zhao-work-state   → lib/work-state.js    [WORK] / [ERR] / [DIAG] / [LINT] + 收尾软提醒
-    ├── ./zhao-metabolism   → lib/metabolism-host.js → [META]
-    ├── ./zhao-immune       → lib/immune.js        重复失败阻断 + zhao_scar
-    ├── ./zhao-sub-sense    → lib/sub-sense.js     [ENV-SUB]（仅子代理）
-    └── ./playbook          → skills/zhao-playbook/SKILL.md
+└── @dsm93721/dsh-zhao-shishen（一行、零配置；唯一公开入口 lib/root.js）
+    ├── 内部装配 lib/index.js           zhao_check / zhao_watch / zhao_mirror / zhao_claims / zhao_handoff（+ 可选 [ANCHOR]、[HANDOFF]）
+    ├── 内部装配 lib/env-context.js     [ENV]
+    ├── 内部装配 lib/work-state.js      [WORK] / [ERR] / [DIAG] / [LINT] + 收尾软提醒
+    ├── 内部装配 lib/metabolism-host.js [META]
+    ├── 内部装配 lib/immune.js          重复失败阻断 + zhao_scar
+    ├── 内部装配 lib/sub-sense.js       [ENV-SUB]（仅子代理）
+    └── 自己注册 skills/zhao-playbook/SKILL.md → DSH skills.register（预设层 runtime skill）
 ```
 
 反馈进入模式的通道：
@@ -43,11 +43,11 @@ preset zhao-yuanshen（元神模式，声明于 @dsm93721/dsh-zhao-agent）
 | 事件/注入 | 视觉记忆（`tool-zhao`） | `tools/result` / `session/event` 登记帧；必要时 `agent.inject` 补帧 |
 | 事件/注入 | `zhao-work-state` | `tools/result` 观察写入与命令；`agent/turn-stopping` + `agent.steer` 收尾软提醒 |
 
-这些 provider 与 hook 只在被装配的会话里调用，因此反馈不会泄漏到其他预设。`required: true` 的上下文提供者不会被 persona 的静态提示开关或 `includeRuntimeContext` 静默压掉。
+这些 provider 与 hook 只挂在根入口所在的预设作用域里，因此反馈不会泄漏到其他预设；根入口在 `apply` 内逐个启动器官并收集 disposer，一个器官启动失败只记录 warning，不夺走其余器官。`required: true` 的上下文提供者不会被 persona 的静态提示开关或 `includeRuntimeContext` 静默压掉。
 
 ### 子代理分层
 
-| 模块 | 元神模式传入的 `includeSubagents` | 效果 |
+| 模块 | 识神根入口拥有的默认 `includeSubagents` | 效果 |
 |---|---|---|
 | `zhao-env-context` | `false` | 只服务根会话；子代理的 `[ENV-SUB]` 由 `zhao-sub-sense` 输出 |
 | `tool-zhao` 的视觉记忆 | `false` | 只为根会话登记视觉帧 |
@@ -192,15 +192,38 @@ preset zhao-yuanshen（元神模式，声明于 @dsm93721/dsh-zhao-agent）
 - 可见性：标记只出现在调用者本来就看得见的条目上（树根看全树；成员看自己与树根；`all` 看全体）。隐藏同伴的 ended 不会出现在非根成员的卡片/`status`/结构化条目里。成员自己的回执可见时，自己也能看到宿主对自己的标注；通常连续可续跑的成员在新运行开始或再次 `post` 更新该条后即清除。
 - 降级与语义边界：没有 `subagents` 服务时每代理退化为自己的板，该板上的“根”豁免会把真实子代理也当板根，因此不出现 ended 标注（与既有降级一致，不是误标）。`ended=completed` **不等于**任务成功或回执 `done`；它只表示 DSH 报告该成员的这一轮子代理运行已以 `completed` 结束，而回执仍自报 `working`/`blocked`，因此回执状态可能陈旧。连续可续跑的子代理在 `end` 后仍可被树根再次唤醒；新的 `subagent/start` 或该成员再次成功 `post` 更新旧回执会清掉对应标注。对可续跑成员，`subagent/end` 的语义是“这一轮运行已结束”，不是“该成员永久消失”。不判断回执真假、不验证产出、不改变任务状态。
 
-### 3.6 `zhao_scar` 与 `zhao-immune` —— 重复失败的窄刹车
+### 3.6 `zhao_scar` 与 `zhao-immune` —— 重复失败的窄刹车与只读停滞便签
 
-`zhao-immune` 只观察当前预设（装配范围）内 DSH 标记 `isError === true` 的工具结果；取消、审批拒绝、控制码（如 `APPROVAL_REJECTED`、`ZHAO_SCAR_BLOCKED`）与 `zhao_scar` 自身不计，软失败（`ok:false` 但未标 `isError`）不计；`UNKNOWN_TOOL`、`HOST_UNAVAILABLE` 这类可纠正错误照常计。
+`zhao-immune` 只观察当前预设（装配范围）内被跟踪的工具结果与 `pwsh`/`bash` 的前台结构化退出状态；`zhao_scar` 自身等被免疫忽略的工具不进入观察。**失败信号（0.14.0 起）**：
 
-- **同一工具名 + 完全相同的规范化参数**（键排序 JSON；超 32 KiB 不指纹）连续失败达到阈值（默认 2）后，下一次相同调用在 `tools/pre-execute` 分发前被拒绝，返回 `ZHAO_SCAR_BLOCKED`。一次成功即清除该调用疤痕。
-- 默认封禁冷却 120 秒；疤痕 TTL 1 小时；每会话最多 64 条；只在进程内，不落盘、不跨重启。
-- 它是窄反射，不是根因判断：被拦时先检查条件，或显式 `zhao_scar{op:"forgive", args:{...}}` 豁免（`args` 只能指定 `all`、`id`、`tool` 之一；`reason` 仅回显、不持久化）。不要换个名字绕过。
-- `zhao_scar{op: "map"|"status"|"forgive"}` 用来查看说明、列出活跃疤痕或豁免。
+- DSH 标记 `isError === true` 的工具错误计入；取消、审批拒绝、结构化控制码（如 `APPROVAL_REJECTED`、`SANDBOX_UNAVAILABLE`、`SANDBOX_PREPARATION_FAILED`、`SANDBOX_INVALID_TEMP_ROOT`、`SANDBOX_ESCALATION_REJECTED`/`CANCELLED`/`UNAVAILABLE`、`ZHAO_SCAR_BLOCKED`）不计；`UNKNOWN_TOOL`、`HOST_UNAVAILABLE` 这类可纠正错误照常计；软失败（`ok:false` 但未标 `isError`）按成功清签名，不计失败。
+- 对 `pwsh`/`bash`，若最终结果带结构化前台外壳（`value.kind === 'foreground'`，或无 `kind` 但带 `exitCode` 的等价对象）：`aborted:true`、`stopped` 非空、`value.sandbox.denied === true`、`value.sandbox.runnerFailed === true` 都算控制结果，不武装也不清除。否则 `timedOut:true` 记 `TIMEOUT`；`signal` 非空优先记 `SIGNAL_<名>`（净化并截到 24 字符，优先于数字退出码）；`exitCode === 0` 且无信号记成功；非零整数记 `EXIT_n`；`exitCode` 为 `null` 且无信号记 `NO_EXIT`。`kind:'background'`/`'promoted'`、未知或畸形外壳、`value` 为纯字符串（持久终端只返回渲染文本）算未完成，不武装也不清除。只有正常前台退出 0 才清该签名。
+- 结构化失败的 `errorCode` 只由上述封闭码生成，`errorMessage` 留空；stdout/stderr 文本既不读取也不保存，不进入 `status`、`[ENV]` 或拒绝原因。`status` 与拒绝原因仍会按旧逻辑显示截断的错误码/错误消息片段；`[ENV] scar=` 摘要不含这些字段。
+
+**两层签名精度（0.13.0）**
+
+- 普通工具与不合格的壳命令仍按**同一工具名 + 完全相同的规范化参数**（键排序 JSON）精确匹配；原始参数序列化超过 32 KiB 一律不指纹（包括合格壳命令）。
+- `pwsh`/`bash` 只在原始参数不超限、`arguments.command` 为字符串且通过小型扫描器保守归一（`normalizeShellCommand`）时改用**壳命令族签名**：只在可判定的语法子集内折叠 **ASCII 引号外、未转义**的水平空格/制表符并去掉首尾空白；DSH 中仅作界面说明的 `arguments.description` 从族签名中移除。`command` 的任何实际变化、引号内或转义空白、多行脚本/heredoc、`--%`、`${…}`、bash extglob、PowerShell 弯引号、紧贴裸词/命令名或位于反引号转义分隔符后的 `<#`、双引号内嵌套替换、`workdir`、`timeoutMs`、`run_in_background`、权限/沙箱相关参数与工具名差异仍是不同签名或回退精确签名。它不是完整 shell 解析器，不确定时宁可分开。
+- 同一签名失败达到阈值（默认 2）后，下一次匹配任一写法在 `tools/pre-execute` 分发前被拒绝，返回 `ZHAO_SCAR_BLOCKED`；`forgive id` 豁免整个签名族。默认封禁冷却 120 秒、疤痕 TTL 1 小时、每会话最多 64 条，只在进程内。`status` 的普通条目带整数 `forms`（同一签名见过几种原始写法，饱和下界最多 8 种，不含命令/描述/哈希）。
+
+**清除与陈旧失效（0.14.0 / 0.15.0）**
+
+- 任一写法正常成功清除整条签名记录。观察到成功的内置工作区修改（`write`/`edit`/`apply_patch`，或 `str_replace_editor` 的 `create`/`str_replace`/`insert`；`view` 只读与只写 Office 私有输出库的 `document_*` 不算；取消或没有任何 `completed` 操作的提交不算）时，先清除本次调用自己的同参 exact 疤痕，再使当前会话全部 `pwsh`/`bash` 疤痕失效（族与精确都算，超大 `apply_patch` 也触发）；非 shell 保留，按会话隔离。
+- 成功的 shell 写命令同样可使旧 shell 疤痕失效：一次 `pwsh`/`bash` 得到结构化正常成功（前台退出 0、无信号、未超时、非 aborted/stopped、非沙箱拒绝/运行器失败），且 `command` **开头命令词**命中固定词表——文件命令（`Set-Content`/`Out-File`/`Remove-Item`/`rm`/`cp`/`mkdir`/`tee` 等及别名、POSIX 文件命令）、`git` 的工作区子命令（`apply`/`checkout`/`switch`/`restore`/`reset`/`merge`/`rebase`/`stash`/`clean` 等）、`npm`/`pnpm`/`yarn`/`pip`/`cargo`/`dotnet`/`apt` 等安装/卸载/更新/清理类子命令。只看开头词（子命令型程序跳过选项后的第一个非选项词），并检查首个简单命令内至多 24 个词，遇只读/预览标记（`--dry-run`/`--check`/`--list`/`--stat`/`--version`/`-WhatIf`、`git`/`rsync` 含 `n` 的短开关、`tar -t…`、`unzip -l/-t`、`zip -s…`、`apt -s`、`git stash list/show`）即否决、退回上一规则。
+- 该判定**只可能多清 shell 疤痕，不会多拦**，也不会清非 shell。已知欠覆盖：重定向写文件、`sed -i`、`cargo fmt`/`gofmt -w`/`prettier --write` 等格式化器、解释器 `-e`/`-c`、构建生成器、`sudo`/环境变量前缀、`xargs`、`/bin/rm`、`cd x; rm y`、多行脚本与持久终端不触发；带取值选项的词法误读可能把未实际改动的成功命令当作修改。它不验证工作区真的变好。
+
+**行为停滞便签（0.16.0 / 0.16.1 / 0.17.0，只读）**
+
+- 免疫另记一份**内容无关**的近期失败事件（时间戳 + 签名键，每会话至多 16 条，只看最近 10 分钟）。同一会话至少 4 次计入失败、来自至少 3 种不同签名、且期间没有成功的内置写或词表内 shell 写时，`[ENV]` 才可能出现 `loop=stall(fails=N,distinct=M,span=Km)`。只含三个整数，不含工具名、命令、参数、错误码或正文；不创建/延长/清除疤痕，不改变放行或拦截，不新增工具或 op；受 `feedback` 与 `optionalBudget` 约束，子代理不显示。阈值是工程判断，预期失败的诊断命令也会触发。
+- 成功的内置写或词表内 shell 写清空全部事件；同签名成功只删除该键事件；普通成功、取消或只读 `view`、控制、未完成、无键结果不删事件。`forgive all` 清空全部事件，`forgive id/tool` 清当前疤痕桶内对应键的事件；若自定义更短 TTL/更小上限使疤痕先消失，`forgive` 文案会提示仍有行为历史。
+- `zhao-immune.behaviorCue`（布尔，默认 `true`；非布尔在加载时抛 `TypeError`）设为 `false` 时只隐藏便签：摘要返回 `undefined`，事件仍记录，疤痕、失效、拦截与 `forgive` 计数全部不变；`map` 的“当前配置”行显示实际值。热重载时若较新的 `false` 实例发布中性空摘要，会暂时遮蔽旧 `true` provider 的整张摘要（旧 `scar=` 也暂不显示，旧实例仍在拦截）；旧实例注销后恢复，干净重载或单实例不出现。
+- 0.17.0 起活动性闸门：每条会话记录多一个 `settled` 布尔。每次计入失败置回 `false` 并追加事件；`observeToolResultInner` 确认会话被跟踪后先把已有记录置为 `true` 再走原分支。因此任何其它被跟踪结果（普通/软成功、取消、只读 `view`、控制、未完成、无键）先让便签静默但不删旧事件；下一次计入失败若窗口内仍满足阈值立即重新显示，旧事件过期或被同签名成功删到阈值以下则不亮。`behaviorCue:false` 永不显示；`forgive` 残留提示继续按原始算术判断，便签静默时仍可能披露“行为停滞便签的历史仍有残留”。这是显示层节流，不判定进展是否真实。被免疫忽略的工具不改变闸门。
+
+**工具、豁免与只读摘要**
+
+- `zhao_scar{op: "map"|"status"|"forgive"}` 用来查看说明、列出活跃疤痕或豁免。`forgive` 的 `args` 只能指定 `all`、`id`、`tool` 之一；`reason` 仅回显、不持久化。被拦时先检查条件或显式豁免，不要换个名字绕过。
 - 0.5.0 起 `[ENV]` 出现只读便签 `scar=`：只有疤痕达到阈值或当前正处于封禁期才显示，例如 `scar=blocked:read(87s)`、`scar=struck:zhao_check`，多条如 `scar=2[blocked:bash(87s),struck:read,+1]`，整行 ≤96 字符。只含数量、工具名、是否会被拦、剩余秒数；不含参数、参数哈希、错误码或报错原文。它只是提前告知，不自动豁免或额外阻断。
+- 它是窄反射，不是根因判断、命令语义验证或安全边界；没有联网信誉、命令内容扫描、默认拒绝策略或审批引擎。没有真实模型对照数据证明它减少重试或提升成功率。
 
 ## 4. 自动卡片
 
@@ -215,7 +238,7 @@ note=host-injected; tokenMeter est/last (banded); not billing; omitted=unknown
 ```
 
 - 核心字段：预设、路由、轮次、上下文压力带、累计用量桶（非精确用量）、粗粒度逻辑 CPU 线程数与总内存（不输出 CPU 型号/主机名/OS/空闲内存）、低频网络状态与延迟/抖动。`tokenMeter` 是估计/最后一次的带化值，不是真实计费；`omitted=unknown` 表示没出现或没选入的字段，不应假装看见；已知但被预算跳过的非空信号会以 `evicted=<keys>` 或计数说明。
-- 可选传感器按效用预算选入：上一步/本轮工具错误计数 `fb=cur/prev:toolErr=N(last=tool)`（取消、审批、免疫拦截不计）、计划模式、后台任务、目标阶段与目标文本片段（≤36 字符）、工作区变更计数与少量路径、团队任务计数、子代理占用、`web=` 主机便签、`scar=` 便签、`[ENV]` 网络行。
+- 可选传感器按效用预算选入：上一步/本轮工具错误计数 `fb=cur/prev:toolErr=N(last=tool)`（取消、审批、免疫拦截不计）、计划模式、后台任务、目标阶段与目标文本片段（≤36 字符）、工作区变更计数与少量路径、团队任务计数、子代理占用、`web=` 主机便签、`scar=` 便签、只读 `loop=stall(fails=N,distinct=M,span=Km)` 行为停滞便签（仅主会话；只有同一会话 10 分钟内至少 4 次计入失败、来自至少 3 种签名且无成功写入时存在，并只在最近一次被跟踪结果仍是计入失败后显示；不含工具名、命令、参数或输出正文）、`[ENV]` 网络行。
 - `web=<host>:<粗类>`：观察 `web_fetch` 的调用与结果，在会话内存保留最多 8 个主机、只存规范化 hostname / 粗类 / 最后观察时间 / 连续计数，不存 URL path、query、页面内容或凭据。粗类为 `ok/err/timeout/403/429/login/404`；`ok` 只表示最近一次抓取没报错，并在最后一次成功后约 5 分钟自动收敛消失；失败类保留 30 分钟。`web_search` 不进入该便签。
 - **真实网络副作用**：默认 `network: true` 时模块加载即启动后台 TCP 探针，`unref` 定时器每 60 秒刷新一次：向 `api.deepseek.com:443` 串行做 3 次 TCP 连接测量（间隔 120ms、单次超时 800ms），建立后立即销毁，不发应用层负载、不做 TLS 握手、不代表模型 API 健康、不会切路由，只产出 `net=ok|jittery|slow|down`。可在预设配置里设 `network: false` 或调整 `networkHost/networkPort/networkSamples/networkTimeoutMs/networkGapMs/networkRefreshMs`。
 - 只读 DSH 当前会话可见的服务状态，不读取隐藏思维。状态会话内保存在 `WeakMap`，有界。
@@ -231,7 +254,7 @@ note=host-injected; tokenMeter est/last (banded); not billing; omitted=unknown
 
 **`verify=` 验证证据**
 
-- 只采信命令**最后一个顶层段**的退出码：`npm test || true`、`npm test | tail`、`npm test; echo ok`、后台 `&` 都不算通过；注释、here-doc、PowerShell here-string 里的文字不当命令；区分 pwsh 反引号与 bash 反斜杠转义；`2>&1` 等重定向不算后台分隔符。
+- **两类识别入口（0.18.0）**：旧字面识别 `extractVerifyCommand(exec)` 在常规输入上仍只认命令**最后一个顶层段**的字面 runner 形态，`npm test || true`、`npm test | tail`、`npm test; echo ok`、后台 `&` 都不算通过；注释、here-doc、PowerShell here-string 里的文字不当命令；区分 pwsh 反引号与 bash 反斜杠转义；`2>&1` 等重定向不算后台分隔符。新导出 `extractStructuredVerifyCommand(exec)` 先走收紧后的旧层，失败且工具恰为 `pwsh`、非后台时再走下面的末端管道层。
 - 识别表是结构化的 `{label, runner, regex}`，只匹配形式，不解析测试框架输出。`label` 属于固定五类：`test / typecheck / lint / build / check`；`runner` 是闭集小写短词（如 npm、pytest、tsc、eslint、go、cargo…），只来自表内常量或受控捕获。
 - 覆盖面（0.9.0）：npx/pnpm/yarn/bun 的包装与 `exec/dlx`、`node --test`、vitest/jest/mocha/ava/playwright/cypress、pytest/unittest/tox/nox/hatch、rspec/rake/phpunit/artisan/mix、swift/flutter/zig/bazel/meson/ctest、go test、cargo test/check/clippy、dotnet/mvn/gradle 的 test/build、tsc/vue-tsc/svelte-check/pyright/mypy、eslint/oxlint/biome/ruff/golangci-lint/rubocop/stylelint/shellcheck/hadolint/yamllint/markdownlint 的检查模式，以及 `make`/`just` 的 test/check/lint/build 等。完整表在 `lib/work-state.js`，矩阵测试在 `test/verify-recognition.test.mjs`。
 - **不算证据的**：只是改写文件的调用（`prettier --write`/无 `--check`、`black .`、`isort .`、`ruff format .`、`cargo fmt`、`go fmt`、`deno fmt`、`npm run format`）；空跑或列举（`go test -run '^$'`、`-skip` 全匹配、`go test -n`、`mvn -DskipTests`、`gradle test -x test`、`gradle -m`、`tox --notest/-l`、`nox -l`、`ctest -N`、`vitest list`、`pytest --collect-only/--setup-plan`、`mocha --dry-run`、`npm test -- --passWithNoTests`、`--watch`、`tsc --init` 等）。
@@ -239,7 +262,24 @@ note=host-injected; tokenMeter est/last (banded); not billing; omitted=unknown
 - **只有同一条归一化调用再次通过，才清除该类的失败**：`scope` 是 `(shell 工具名, 解析后的有效工作目录, 整条命令折叠空白后的文本)` 拼接后的 SHA-256 全 64 位十六进制，只存内存、不显示、不落盘。换 shell 工具、换 `workdir`、前段 `cd` 或环境赋值、换 runner/参数/过滤选择器/路径，都不会误清；目录拼写的等价形式（尾分隔符、`.`、大小写、`C:\sub\..`）归一到同一 scope，根与 UNC 根保留分隔符。
 - `prior:` 前缀只表示“决定当前状态的 pass 或最新未决失败来自旧 turn（观察到了 `turn/start`）”，不改变债务语义。
 - `stale`：最近一次 pass 之后代码又变过。来源包括观察到文件工具写入/删除代码文件、`apply_patch Move` 的源是代码文件，以及**外部磁盘改动**——被跟踪的代码文件（`isCodeFile` 扩展名集合）另存一份独立于 lint 的文本见证 `watchHash`，每次刷新读盘发现哈希变化、首次缺失或复现各计一次，旧 `pass` 即变 `stale`。观察到被识别的验证命令结果时会先做一次有界只读刷新再快照，所以“先格式化后测试通过”不会误报 stale；非代码文档/数据（md/json/jsonl/html/css/vue/`package.json`）与未跟踪、超限、暂时不可读的文件不计。
-- `verify=unknown` 表示有代码写入但尚无验证。**`verify=pass(...)` 只说明被识别的那条命令退出码为 0，不证明用例充分、覆盖完整或任务正确。** 静态识别无法知道选择器是否真的匹配到用例（如 `go test -run TestDoesNotExist`、`pytest -k nope`、`tsc --init`），这类残余边界已在 `CHANGELOG.md` 与测试中披露；方向是保守——拿不准就不算证据，宁可少报通过、多留债。
+- `verify=unknown` 表示有代码写入但尚无验证，或没有拿到可采信的识别证据（不等于没跑测试）。**`verify=pass(...)` 只说明被识别的那条命令退出码为 0，不证明用例充分、覆盖完整或任务正确。** 静态识别无法知道选择器是否真的匹配到用例（如 `go test -run TestDoesNotExist`、`pytest -k nope`、`tsc --init`），这类残余边界已在 `CHANGELOG.md` 与测试中披露；方向是保守——拿不准就不算证据，宁可少报通过、多留债。
+
+**0.18.0 末端管道层（仅 `pwsh`，只扩证据识别）**
+
+- **命令级守卫（新旧两层共同入口）**：任何位置出现 U+2018–U+201F 智能引号（即使在引号内或合法模式内）整条不认；引号/行注释之外的 `<#` 块注释使整条不认（合法块注释也保守漏识）；单引号外任意位置的 `$(` / `@(`、双引号内的 `$(`、引号外的任何圆括号一律拒绝；引号外遇到 `{` 时，仅当整个 `{...}` 严格匹配 `$_` 的属性链/零参方法链（如 `{ $_ }`、`{ $_.Line.Trim() }`）才作为不透明安全单元跳过，其余立即拒绝。单引号内一律字面量；双引号内的 `@{}` 等是字面量。原因是 PowerShell 会在 native 参数位求值子表达式与哈希字面量：`runner "$(exit 0)"`、`node --test fail.test.mjs @{x={exit 0}.Invoke()}` 等可能在 runner 启动前就退出 0 或抛错，不能记为 `pass(test)` 或 `fail(test)`。
+- **前缀收紧（旧层同步）**：最后一段之前每段只允许前缀闭集、一个 runner 阶段或白名单消费过滤器。前缀闭集只含环境赋值（单引号字面量、不含 `$`/反引号的双引号字面量、纯数字）、`Set-Location`/`cd`/`Push-Location` 的字面量路径、`node --version`/`-v`；旧层额外保留无害的 `echo`/`Write-Output` 字面量词前缀（无引号、`$`、括号、开关、重定向）。`exit 0;`、`throw ...;`、条件块、`cd x -ErrorAction Stop;`、`&&`/`||` 条件前缀一律不认；`echo ok | npm test` 等旧兼容形态仍认。
+- **管道形状**：整条命令必须以一个 `|` 管道**结尾**；末端单管道里，被选中的 runner 必须是**第一个 stage，且是整个管道里唯一可识别的 runner**（前面有其它 stage 或出现多个 runner 一律不认；bash 的任何管道不认——会掩盖 runner 退出码）。前缀不放宽到新层。runner 之后每一级都必须落在封闭白名单（cmdlet 名大小写不敏感，只认规范全名、不认别名）：
+
+| 允许的末段过滤器 | 精确形态 |
+|---|---|
+| `Select-Object` | 仅 `-Last N`，`N ∈ [1, 2147483647]` |
+| `Select-String` | 只允许 `-Pattern <引号非空字面量>`（单引号可 `''`，双引号内不得有 `$(`）与可选 `-Context <a>,<b>`（`a,b ∈ [0, 1000]`，顺序任意、各至多一次）；不是 Int32 上限 |
+| `Out-String` | 只允许空、`-Stream`、`-NoNewline`、`-Width N`（`N ∈ [2, 2147483647]`）、`-Stream -Width N`、`-NoNewline -Width N`（顺序可换）；拒绝 `-Stream -NoNewline` 同用、重复开关、`-Width 1`、溢出 |
+| `ForEach-Object` / `Where-Object` | 仅 `{ $_ }`、`{ $_.Prop }`、`{ $_.Method() }` 或纯属性/无参方法链；带参数、运算符、赋值、多条语句、`break` 等不认 |
+
+- **拒绝表（节选）**：`Select-Object -First/-Index/-Skip/-Property` 等提前截断或改变输出的形态（实测 `-First` 可能让失败 runner 的管道退出 0）；任何尾随语句（`; echo done`、`; "exit=$LASTEXITCODE"`、显式 `; exit $LASTEXITCODE`）；赋值捕获（`$out = runner ...`）；`&&`/`||`/`&` 条件或后台前缀；here-doc / PowerShell here-string；畸形管道；白名单外的 `Tee-Object`、`Out-File`、`tail`、`findstr` 等；其它 `Select-String`/`Out-String` 参数与缩写。合法但不在闭集内的写法有意漏识。
+- **结构化退出码前置**：只有结果带结构化前台退出码（`value.kind === 'foreground'`，或旧式带有限 `exitCode` 的等价对象）才记证据；纯文本、旧式 `{ok:true}`、后台、控制结果忽略或按既有规则处理；前台超时或非零仍记 `verify=fail(...)`。不读输出正文判分。记录的 `scope` 是整条规范化命令的会话内 SHA-256（不同过滤器是不同 scope），同一失败仍只由同一条归一化调用通过来清除；`stale` / `prior` / 跨轮 / 失败证据 / 预算、`[ERR]` / `[DIAG]` 生成规则不变，不新增工具、op、配置键、依赖、持久化、拦截或联网。
+- **已知残余（低）**：`cd` 目标不存在且默认 `-ErrorAction Continue` 时可能在旧工作目录继续执行、退出 0 而记 `pass(test)`；动态子表达式、`--%`、here-string 等保守漏识；畸形语法可能归因为 `fail(test)`，但命令确实非零退出、runner 未运行；白名单中不存在的零参方法只写 stderr、退出码仍可能为 0 而记 `pass(test)`；对性能余量敏感的长命令可能触及预算。`verify=pass` 永不证明用例充分或任务正确。
 
 **`[ERR]` / `[DIAG]`**
 
@@ -290,7 +330,7 @@ note=host-injected; tokenMeter est/last (banded); not billing; omitted=unknown
 
 ## 5. 状态、上限与真实副作用
 
-- **内存状态**：环境反馈、工作态（含 lint 债务见证与验证 scope 哈希）、代谢模型、视觉索引、免疫疤痕、主张登记、交接单看板全部在当前进程/会话内存，有界，随会话释放/重启散尽。不建跨会话档案、不写凭据、不改权限/审批/默认模型或预设、不删除 DSH 原始附件、不读取隐藏思维。交接单是唯一跨代理可见的板，但只在同一进程、同一棵子代理树内，按树根隔离；默认 `independent` 视野只让树根总览、非根成员看自己与树根的回执（可配 `all`）；写集重叠提示只是对自报字符串的内存比较，不读盘。它不调用模型、不发消息、不写盘、不联网。0.12.0 的 `ended=<stopReason>` 只是 DSH 宿主 `subagent/start`/`subagent/end` 事件的内存内回显（每个标记寄存在已有回执上，无额外表、无后台任务），不是验证结论；`tool-zhao` 的这两个监听与既有 `tools/result`/`session/event`/`session/disposed` 一样只读、异常自吞、随插件 dispose 释放。
+- **内存状态**：环境反馈、工作态（含 lint 债务见证与验证 scope 哈希）、代谢模型、视觉索引、免疫疤痕与行为事件账本（每会话至多 16 条事件 + 一个 `settled` 布尔；另有不单独上卡片的派生摘要）、主张登记、交接单看板全部在当前进程/会话内存，有界，随会话释放/重启散尽。不建跨会话档案、不写凭据、不改权限/审批/默认模型或预设、不删除 DSH 原始附件、不读取隐藏思维。交接单是唯一跨代理可见的板，但只在同一进程、同一棵子代理树内，按树根隔离；默认 `independent` 视野只让树根总览、非根成员看自己与树根的回执（可配 `all`）；写集重叠提示只是对自报字符串的内存比较，不读盘。它不调用模型、不发消息、不写盘、不联网。0.12.0 的 `ended=<stopReason>` 只是 DSH 宿主 `subagent/start`/`subagent/end` 事件的内存内回显（每个标记寄存在已有回执上，无额外表、无后台任务），不是验证结论；`tool-zhao` 的监听与既有 `tools/result`/`session/event`/`session/disposed` 一样只读、异常自吞、随插件 dispose 释放。0.14.0 起对结构化 shell 结果只读取退出码、信号、超时、中止/停止与沙箱标记，不保存 stdout/stderr；0.15.0 的 shell 侧修改判定只读取命令开头词与只读否决标记并在内存中返回规则名/计数，不保存命令正文。
 - **主动写盘**：只有 `zhao_check` 的 `code:check` 会在系统临时目录建私有 `sop-*` 目录并在返回前清理；业务上不写任何文件。
 - **主动读盘**：`zhao-work-state` 的 lint 与代码见证刷新读取被跟踪文件（≤`maxFileBytes`，默认 256 KiB）；`cite:check` 可读调用者指定的本地文件（≤2 MiB）；Markdown 链接只做本机 `existsSync`。
 - **主动网络**：只有 `[ENV]` 的 TCP 延迟探针（默认开启，可 `network: false` 关闭），不发送应用层负载。`zhao_check` 本身无网络请求；`code:check` 在 `run:true`/`vectors` 下执行的受检代码可能自行联网，由调用者负责。
@@ -300,7 +340,7 @@ note=host-injected; tokenMeter est/last (banded); not billing; omitted=unknown
 
 ## 6. 测试
 
-`npm test`（Node ≥ 20，纯离线，无第三方依赖）：`node --test` 跑 215 项单测，再跑 `test/smoke.mjs`。
+`npm test`（Node ≥ 20，纯离线，无第三方依赖）：`node --test --test-concurrency=4` 跑 288 项单测（含 `root.test.mjs` 3 项），再跑 `test/smoke.mjs`（`smoke PASS: zhao-shishen v0.18.0`）。
 
 | 测试文件 | 覆盖 |
 |---|---|
@@ -311,12 +351,18 @@ note=host-injected; tokenMeter est/last (banded); not billing; omitted=unknown
 | `handoff-lifecycle` | 0.12 生命周期与归因：`subagent/end` 只标注该成员仍自报 `working`/`blocked` 的回执，`done`/`failed` 与树根不标、自报字段不变；五种 `stopReason` 逐一显示，畸形/未知原因忽略且不覆盖已有合法标记；再次成功 `post` 或 `subagent/start` 清除、仅 `id/state/summary` 的 `done` 更新保留合并字段并去标；隐藏同伴的 ended 不进非根成员卡片/`status`/JSON、成员可见自己的标注；自身重叠的 `overlap=N(hidden=H)`/`overlapHidden` 与树根/`all` 不拆分、纯隐藏与纯可见对照、不泄露隐藏 id/owner/摘要；紧预算下 ended/hidden 标注仍 ≤上限、单行、well-formed；插件事件接线、畸形事件不抛出、dispose 释放监听；非根 `origin:'user'` 回退 `member`、树根仍 `lead` |
 | `env-context` / `net-probe` / `sub-sense` | `[ENV]` 字段与预算、网页便签老化、TCP 探针、子代理感官与身份隔离 |
 | `immune` / `error-class` / `senses` | 疤痕阈值/冷却/豁免、错误粗类、`scar=` 桥、web memo、JS 双目标解析 |
+| `immune-family` | 0.13 壳命令族签名（14 项）：ASCII 引号内/转义/反引号与 ANSI-C 空白保持、多行/heredoc/`--%` 回退精确、`description` 仅对合格壳命令忽略、多种空白写法共享一族、任一写法成功清整族、`workdir`/flag/工具/引号内容不串族、`forms` 有界计数与冷却后再武装、按 id 豁免整族、控制错误不武装、原始参数超 32 KiB 不指纹 |
+| `immune-shell-sensor` | 0.14 真实壳失败传感器与陈旧失效（14 项）：`isError:false` + 结构化 `exitCode:1` 计失败、只有正常前台退出 0 清族、超时/信号/无退出/负退出码、`bash` 错误码、信号优先、控制/后台/提升/畸形外壳/纯字符串不武装不清除、旧式 `isError` 语义不变、成功内置修改清当前会话 shell 疤而保留非 shell、失败或缺结果的写入不触发、部分 `completed` 触发、超大 `apply_patch` 仍失效、输出与命令正文不泄露 |
+| `immune-shell-mutation` | 0.15 shell 侧修改证据（11 项）：`shellMutationOf` 正反词表（文件命令、`git` 工作区子命令、安装/卸载/更新类）、只读否决、包装器/路径限定/脚本/重定向/格式化器的欠覆盖、成功识别清全部 shell 疤而保留非 shell、未识别成功至多清自己同族、失败/控制/未完成/旧式对象不失效、陈旧刹车可被成功 shell 写解除、摘要不泄露命令与输出 |
+| `immune-behavior` | 0.16.0 行为停滞便签、0.16.1 `behaviorCue` 与 0.17.0 活动性闸门（20 项）：4 次/3 种签名阈值与逐签名计数、10 分钟窗与 16 条上限、壳结构化失败与 `isError` 计入而控制/未完成/软失败不计、进展清空与同签名恢复、`forgive` 三种范围、会话/预设/子代理隔离、`observe` 仍提示、`[ENV]` 桥接与释放、渲染与预算、`scar` 优先、异常 getter/非有限时钟、`behaviorCue:false` 只隐藏便签而疤痕照常武装拦截、热重载遮蔽与恢复、闸门静默后重新点亮 |
 | `vision` | 视觉帧登记、TTL/字节/帧数上限、补帧注入 |
 | `metabolism` / `metabolism-host` | 在线预算模型与宿主适配 |
 | `lint` / `lint-freshness` / `work-state` | 写时体检、磁盘复核、预算轮转、退休债、`check=` 线索与收尾提醒 |
 | `verify-evidence` / `verify-recognition` / `error-class` | 未决失败按类保留、同调用清除、外部改动 stale、148 条识别 / 27 条不识别 / 244 条空跑排除矩阵 |
+| `verify-pipeline` | 0.18.0 `pwsh` 末端管道识别（11 项）：`Select-Object -Last N` / `Select-String -Pattern` 可选 `-Context` / `Out-String` 选项组合 / 简单 `ForEach-Object`/`Where-Object` 的正例；`-First`/`-Index`/`-Skip`、尾随语句、赋值捕获、`&&`/`||`/后台前缀、bash 管道、here-string、here-doc、畸形管道、白名单外 cmdlet 的反例；块注释、智能引号、可执行子表达式、`@{}`/哈希字面量求值与嵌套方法调用的命令级守卫；无结构化退出码不记证据；旧层前缀收紧与旧兼容形态 |
 | `preset` / `taihe/verify` | 空预设过滤与显式过滤、内联核验内核 |
-| `smoke.mjs` | 空补丁、六模块导出可解析、运行时代码不读元神包且不含模式 id、playbook/locale/图标/预览元数据、工具基础行为 |
+| `root` | 单一公开根入口：元数据、自读并注册 playbook、零配置聚合六个工具/六个自动卡片 provider/事件订阅、无 skill 服务时仍工作、disposer 全部回收、不读元神或模式 id |
+| `smoke.mjs` | 空补丁、单一根导出可解析且旧子路径不再公开、运行时代码不读元神包且不含模式 id、playbook/locale/图标/预览元数据、工具基础行为 |
 
 离线测试不能替代真实挂载；最终验收以新会话里实际注入的卡片为准。测试只用临时目录与内存桩，不需要安装元神包。
 

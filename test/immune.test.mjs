@@ -93,7 +93,9 @@ test('immune config is explicit, bounded, and has no hardcoded mode id', () => {
     cooldownMs: 120000,
     ttlMs: 3600000,
     maxScars: 64,
+    behaviorCue: true,
   });
+  assert.deepEqual(normalizeConfig({ behaviorCue: false }).behaviorCue, false);
   assert.deepEqual(normalizeConfig({ presets: [] }).presets, []);
   for (const bad of [
     { mode: 'block' },

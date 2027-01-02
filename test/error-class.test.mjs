@@ -29,6 +29,13 @@ test('error classification reads only structured codes and names', () => {
   assert.equal(Object.isFrozen(CONTROL_ERROR_CODES), true);
   assert.ok(CONTROL_ERROR_CODES.includes('APPROVAL_REJECTED'));
   assert.ok(CONTROL_ERROR_CODES.includes('ZHAO_SCAR_BLOCKED'));
+  for (const sandboxControl of [
+    'SANDBOX_UNAVAILABLE', 'SANDBOX_PREPARATION_FAILED', 'SANDBOX_INVALID_TEMP_ROOT',
+    'SANDBOX_ESCALATION_REJECTED', 'SANDBOX_ESCALATION_CANCELLED', 'SANDBOX_ESCALATION_UNAVAILABLE',
+  ]) {
+    assert.equal(isControlErrorCode(sandboxControl), true, sandboxControl);
+    assert.equal(TELEMETRY_IGNORED_ERROR_CODES.includes(sandboxControl), false, `${sandboxControl} stays visible to telemetry`);
+  }
   for (const code of CONTROL_ERROR_CODES) {
     assert.equal(isControlErrorCode(code), true, code);
     assert.equal(isControlError({ error: { info: { code } } }), true, code);
